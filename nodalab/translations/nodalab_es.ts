@@ -961,6 +961,7 @@ compuerta.</translation>
 </context>
 <context>
     <name>ComponentPickerDialog</name>
+    <message><source>Part, voltage or footprint</source><translation>Componente, voltaje o huella</translation></message>
     <message><source>Electrolytic capacitor</source><translation>Capacitor electrolítico</translation></message>
     <message><source>Ceramic capacitor</source><translation>Capacitor cerámico</translation></message>
     <message><source>Center-tapped transformer</source><translation>Transformador con toma central</translation></message>
@@ -1390,8 +1391,8 @@ compuerta.</translation>
 <context>
     <name>MainWindow</name>
     <message><source>NODALAB — Circuit Simulator
-Version 0.1.4</source><translation>NODALAB — Simulador de circuitos
-Versión 0.1.4</translation></message>
+Version 0.1.5</source><translation>NODALAB — Simulador de circuitos
+Versión 0.1.5</translation></message>
     <message>
         <source>SPICE model</source>
         <translation>Modelo SPICE</translation>
@@ -2774,7 +2775,7 @@ para editar sus nodos y valores.</translation>
     <message><source>Home</source><translation>Inicio</translation></message>
     <message><source>Resume project</source><translation>Retomar proyecto</translation></message>
     <message><source>Schematic</source><translation>Esquemático</translation></message>
-    <message><source>Silicon</source><translation>Silicio</translation></message>
+    <message><source>Microelectronics</source><translation>Microelectrónica</translation></message>
     <message><source>Replace project</source><translation>Reemplazar proyecto</translation></message>
     <message><source>Discard the current project? Unsaved changes will be lost.</source><translation>¿Descartar el proyecto actual? Se perderán los cambios sin guardar.</translation></message>
     <message><source>Generate PCB →</source><translation>Generar PCB →</translation></message>
@@ -5149,7 +5150,7 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Schematic</source><translation>Esquemático</translation></message>
     <message><source>Draw circuits and simulate signals.</source><translation>Dibuja circuitos y simula señales.</translation></message>
     <message><source>Lay out a standalone board in 2D and inspect it in 3D.</source><translation>Diseña una placa independiente en 2D y revísala en 3D.</translation></message>
-    <message><source>Silicon</source><translation>Silicio</translation></message>
+    <message><source>Microelectronics</source><translation>Microelectrónica</translation></message>
     <message><source>Inspect GDSII layers and run the RTL and ASIC flow.</source><translation>Explora capas GDSII y ejecuta el flujo RTL y ASIC.</translation></message>
     <message><source>Linked workflows</source><translation>Flujos combinados</translation></message>
     <message><source>Schematic  →  PCB</source><translation>Esquemático  →  PCB</translation></message>
@@ -5159,7 +5160,21 @@ Paso de cuadrícula: {step}</translation></message>
 </context>
 <context>
     <name>SiliconWorkspace</name>
-    <message><source>Silicon</source><translation>Silicio</translation></message>
+    <message><source>Zoom to grid</source><translation>Ampliar a la cuadrícula</translation></message>
+    <message><source>Material layers are experimental and outside SG13G2 rules.</source><translation>Las capas de materiales son experimentales y quedan fuera de las reglas SG13G2.</translation></message>
+    <message><source>Material</source><translation>Material</translation></message>
+    <message><source>Update legacy PMOS implants (pSD.i)</source><translation>Actualizar implantes PMOS antiguos (pSD.i)</translation></message>
+    <message><source>Open extracted SPICE…</source><translation>Abrir SPICE extraído…</translation></message>
+    <message><source>LVS reference</source><translation>Referencia LVS</translation></message>
+    <message><source>Use CMOS inverter template</source><translation>Usar plantilla de inversor CMOS</translation></message>
+    <message><source>Use external file…</source><translation>Usar archivo externo…</translation></message>
+    <message><source>External verification project…</source><translation>Proyecto de verificación externo…</translation></message>
+    <message><source>Enter a SPICE subcircuit or choose a template.</source><translation>Escribe un subcircuito SPICE o elige una plantilla.</translation></message>
+    <message><source>Define the intended circuit independently of the layout. Check ports and dimensions before accepting.</source><translation>Define el circuito esperado independientemente del trazado. Revisa los puertos y las dimensiones antes de aceptar.</translation></message>
+    <message><source>Mirror left/right (X)</source><translation>Reflejar de izquierda a derecha (X)</translation></message>
+    <message><source>Mirror up/down (Y)</source><translation>Reflejar de arriba abajo (Y)</translation></message>
+    <message><source>Align MOS terminals (A)</source><translation>Alinear terminales MOS (A)</translation></message>
+    <message><source>Microelectronics</source><translation>Microelectrónica</translation></message>
     <message><source>New</source><translation>Nuevo</translation></message>
     <message><source>Open GDSII…</source><translation>Abrir GDSII…</translation></message>
     <message><source>Save</source><translation>Guardar</translation></message>
@@ -5194,9 +5209,9 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>LAYERS  /  DATATYPE</source><translation>CAPAS  /  TIPO DE DATO</translation></message>
     <message><source>All</source><translation>Todas</translation></message>
     <message><source>Isolate</source><translation>Aislar</translation></message>
-    <message><source>Save layout changes?</source><translation>¿Guardar los cambios del diseño de silicio?</translation></message>
-    <message><source>Save layout</source><translation>Guardar diseño de silicio</translation></message>
-    <message><source>Open layout</source><translation>Abrir diseño de silicio</translation></message>
+    <message><source>Save layout changes?</source><translation>¿Guardar los cambios del diseño de microelectrónica?</translation></message>
+    <message><source>Save layout</source><translation>Guardar diseño de microelectrónica</translation></message>
+    <message><source>Open layout</source><translation>Abrir diseño de microelectrónica</translation></message>
     <message><source>New cell</source><translation>Nueva celda</translation></message>
     <message><source>Cell name</source><translation>Nombre de la celda</translation></message>
     <message><source>Instance</source><translation>Instancia</translation></message>
@@ -5243,9 +5258,16 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Zoom out</source><translation>Alejar</translation></message>
     <message><source>Verification</source><translation>Verificación</translation></message>
     <message><source>Geometry</source><translation>Geometría</translation></message>
+    <message><source>MOS terminals · S G D B</source><translation>Terminales MOS · S G D B</translation></message>
+    <message><source>S: source · G: gate · D: drain · B: body</source><translation>S: fuente · G: compuerta · D: drenador · B: cuerpo</translation></message>
+    <message><source>R to rotate</source><translation>R para girar</translation></message>
+    <message><source>Rotate 90° (R)</source><translation>Girar 90° (R)</translation></message>
 </context>
 <context>
     <name>Canvas</name>
+    <message><source>Click the MOS terminal to move · Esc to cancel</source><translation>Selecciona el terminal MOS que vas a mover · Esc para cancelar</translation></message>
+    <message><source>Click the fixed terminal on another instance · Esc to cancel</source><translation>Selecciona el terminal fijo de otra instancia · Esc para cancelar</translation></message>
+    <message><source>MOS terminals aligned</source><translation>Terminales MOS alineados</translation></message>
     <message><source>Drag to move · Drag empty space to pan · Del to remove</source><translation>Arrastra para mover · Arrastra el fondo para desplazarte · Supr para eliminar</translation></message>
     <message><source>Drag between opposite corners · Esc to cancel</source><translation>Arrastra de una esquina a la opuesta · Esc para cancelar</translation></message>
     <message><source>Click vertices · Enter or right-click to close · Esc to cancel</source><translation>Marca los vértices · Intro o clic derecho para cerrar · Esc para cancelar</translation></message>
@@ -5305,5 +5327,12 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Supply · DC simulation stopped</source><translation>Alimentación · Simulación de CC detenida</translation></message>
     <message><source>Serial monitor…</source><translation>Monitor serie…</translation></message>
     <message><source>External only</source><translation>Solo externa</translation></message>
+</context>
+<context>
+    <name>MosGuide</name>
+    <message><source>Source</source><translation>Fuente</translation></message>
+    <message><source>Gate</source><translation>Compuerta</translation></message>
+    <message><source>Drain</source><translation>Drenador</translation></message>
+    <message><source>Body</source><translation>Cuerpo</translation></message>
 </context>
 </TS>

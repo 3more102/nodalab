@@ -13,6 +13,10 @@ struct Shape {
     reference: Option<String>,
     original: Option<usize>,
     #[serde(default)]
+    angle: f64,
+    #[serde(default)]
+    mirror: bool,
+    #[serde(default)]
     cap: u16,
     #[serde(default)]
     extensions: [i32; 2],
@@ -58,6 +62,25 @@ fn coordinates(out: &mut Vec<u8>, points: &[[i32; 2]]) -> Result<(), ()> {
     record(out, 16, 3, &payload)
 }
 
+// GDSII REAL8 uses a base-16 exponent biased by 64.
+fn angle_record(out: &mut Vec<u8>, angle: f64) -> Result<(), ()> {
+    let mut fraction = angle.rem_euclid(360.);
+    if fraction == 0. {
+        return Ok(());
+    }
+    let mut exp = 64u64;
+    while fraction >= 1. {
+        fraction /= 16.;
+        exp += 1;
+    }
+    while fraction < 0.0625 {
+        fraction *= 16.;
+        exp = exp.checked_sub(1).ok_or(())?;
+    }
+    let word = (exp << 56) | (fraction * (1u64 << 56) as f64) as u64;
+    record(out, 28, 5, &word.to_be_bytes())
+}
+
 fn append(out: &mut Vec<u8>, shapes: &[Shape]) -> Result<(), ()> {
     for shape in shapes.iter().filter(|s| s.original.is_none()) {
         let xy = &shape.xy;
@@ -75,6 +98,10 @@ fn append(out: &mut Vec<u8>, shapes: &[Shape]) -> Result<(), ()> {
             }
             record(out, 10, 0, &[])?;
             name(out, 18, target)?;
+            if shape.mirror || shape.angle != 0. {
+                record(out, 26, 1, &[if shape.mirror { 128 } else { 0 }, 0])?;
+                angle_record(out, shape.angle)?;
+            }
         } else {
             let [layer, datatype] = shape.layer.ok_or(())?;
             let path = shape.width.is_some();
@@ -138,6 +165,8 @@ pub fn write(data: &[u8]) -> Result<Vec<u8>, ()> {
         let mut edits = BTreeMap::new();
         let mut active = None;
         let mut skip = false;
+        let mut strans = false;
+        let mut angle_seen = false;
         loop {
             let [hi, lo, tag, _, ..] = input else {
                 return Err(());
@@ -170,9 +199,55 @@ pub fn write(data: &[u8]) -> Result<Vec<u8>, ()> {
                     append(&mut out, &current.take().ok_or(())?)?;
                 }
                 8..=12 | 45 => {
+                    strans = false;
+                    angle_seen = false;
                     active = edits.remove(&index);
                     skip = active.is_none();
                     index += 1;
+                }
+                26 if active.is_some() => {
+                    strans = true;
+                    let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
+                    if shape.reference.is_some() {
+                        let mut flags = u16::from_be_bytes(bytes[4..].try_into().map_err(|_| ())?);
+                        flags = (flags & 0x7fff) | ((shape.mirror as u16) << 15);
+                        record(&mut out, 26, 1, &flags.to_be_bytes())?;
+                        continue;
+                    }
+                }
+                28 if active.is_some() => {
+                    let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
+                    if shape.reference.is_some() && shape.mirror && !strans {
+                        record(&mut out, 26, 1, &[128, 0])?;
+                        strans = true;
+                    }
+                    angle_seen = true;
+                    if shape.reference.is_some()
+                        && crate::eda_exchange::gds_real(&bytes[4..]).map_err(|_| ())?
+                            != shape.angle
+                    {
+                        angle_record(&mut out, shape.angle)?;
+                        continue;
+                    }
+                }
+                // Insert after any STRANS/MAG, before COLROW (AREF) or XY (SREF).
+                19 | 16 if active.is_some() => {
+                    let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
+                    if shape.reference.is_some() && shape.mirror && !strans {
+                        record(&mut out, 26, 1, &[128, 0])?;
+                        strans = true;
+                    }
+                    if shape.reference.is_some() && !angle_seen && shape.angle != 0. {
+                        if !strans {
+                            record(&mut out, 26, 1, &[0, 0])?;
+                        }
+                        angle_record(&mut out, shape.angle)?;
+                        angle_seen = true;
+                    }
+                    if *tag == 16 {
+                        coordinates(&mut out, &shape.xy)?;
+                        continue;
+                    }
                 }
                 13 | 14 | 22 | 46 if active.is_some() => {
                     let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
@@ -192,11 +267,6 @@ pub fn write(data: &[u8]) -> Result<Vec<u8>, ()> {
                 {
                     let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
                     record(&mut out, 15, 3, &shape.width.ok_or(())?.to_be_bytes())?;
-                    continue;
-                }
-                16 if active.is_some() => {
-                    let shape = &current.as_ref().ok_or(())?[active.ok_or(())?];
-                    coordinates(&mut out, &shape.xy)?;
                     continue;
                 }
                 17 => {

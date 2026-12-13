@@ -20,7 +20,8 @@ from nodalab.pcb_model import PcbModel
 from nodalab.pcb_stack import StackLayer, default_stack, validate_stack, via_span, microvia_error, laser_stack, shared_laser_interface
 from nodalab.pcb_zones import PcbZone, fill_board_zones
 
-from nodalab.analog_parts import DIODE_MODELS, NTC_MODELS, RTD_RESISTANCES
+from nodalab.analog_parts import (DIODE_MODELS, NTC_MODELS, RTD_RESISTANCES,
+                                  RECTIFIERS, SOT23_BJTS, FIXED_REGULATORS)
 
 
 MM_PER_MIL = 0.0254
@@ -1234,6 +1235,21 @@ FOOTPRINT_OPTIONS.update({
     'IC555': ('DIP-8 W7.62mm', 'SOIC-8 1.27mm'),
 })
 
+# Generic IPC imperial sizes. Preserve the first choice for existing designs.
+for size, dimensions in {
+    '0402': (1.0, 1.0, .5, .55, .55),
+    '0603': (1.6, 1.6, .8, .85, .85),
+    '1206': (3.0, 3.2, 1.6, 1.3, 1.7),
+    '1210': (3.0, 3.2, 2.5, 1.3, 2.6),
+    '1812': (4.5, 4.5, 3.2, 1.5, 3.3),
+}.items():
+    for kind in ('R', 'C', 'L'):
+        name = f'{kind}_{size}'
+        FOOTPRINT_LIBRARY[name] = _smd_two_pad(name, *dimensions)
+        FOOTPRINT_OPTIONS[kind] += (name,)
+        if kind == 'C':
+            FOOTPRINT_OPTIONS['C_CERAMIC'] += (name,)
+
 # Own land patterns: numbered terminals, not universal manufacturer pinouts.
 # Existing generic names remain available so saved assignments do not migrate.
 for component_types, name, coords, width, height, silk in (
@@ -1333,9 +1349,8 @@ FOOTPRINT_LIBRARY.update({
 # For each physical pad, give the schematic pin index (0 means unused).
 # The ordered keys give the compatible packages, starting with the default.
 _PAD_TO_PIN = {
-    '7805': {'TO-220-3 Vertical P2.54mm': (1, 2, 3)},
-    '7812': {'TO-220-3 Vertical P2.54mm': (1, 2, 3)},
-    '7912': {'TO-220-3 Vertical P2.54mm': (2, 1, 3)},
+    **{kind: {'TO-220-3 Vertical P2.54mm': (1, 2, 3) if spec[0] > 0 else (2, 1, 3)}
+       for kind, spec in FIXED_REGULATORS.items()},
     'LM741': {'DIP-8 W7.62mm': (0, 2, 3, 5, 0, 1, 4, 0)},
     'TL081': {
         'DIP-8 W7.62mm': (0, 2, 3, 5, 0, 1, 4, 0),
@@ -1349,10 +1364,9 @@ _PAD_TO_PIN = {
     '2N7002': {'SOT-23-3': (3, 2, 1)},
     'BC547B': {'TO-92 Inline P1.27mm': (1, 3, 2)},
     'BC557B': {'TO-92 Inline P1.27mm': (1, 3, 2)},
-    'BC847B': {'SOT-23-3': (3, 2, 1)},
-    'BC857B': {'SOT-23-3': (3, 2, 1)},
+    **{kind: {'SOT-23-3': (3, 2, 1)} for kind in SOT23_BJTS},
     '1N4148': {'DO-35 axial P10.16mm': (1, 2)},
-    '1N4007': {'DO-41 axial P10.16mm': (1, 2)},
+    **{kind: {'DO-41 axial P10.16mm': (1, 2)} for kind in RECTIFIERS},
     'BAT54': {'SOT-23-3': (1, 0, 2)},
     'SS14': {'SMA DO-214AC': (2, 1)},
     **{kind: {'DO-41 axial P10.16mm': (1, 2)}

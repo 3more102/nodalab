@@ -818,6 +818,11 @@ def test_pcb_package_geometry_and_display_options_preserve_model():
     assert editor.board.to_dict() == snapshot
     assert editor.board.routing_status() == PcbBoard.from_dict(snapshot).routing_status()
     resistor.setSelected(True)
+    from PyQt6.QtTest import QTest
+    initial_angle = resistor.footprint.angle
+    for key, delta in [(Qt.Key.Key_Plus, 90), (Qt.Key.Key_Minus, 0)]:
+        QTest.keyClick(editor.view, key, Qt.KeyboardModifier.ControlModifier)
+        assert resistor.footprint.angle == (initial_angle + delta) % 360
     editor.rotate_selected()
     editor.flip_selected()
     assert resistor.silk_layer() == 'B.SilkS'

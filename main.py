@@ -241,6 +241,7 @@ class MainWindow(MainWindowUI, QMainWindow):
             ``_tools_button``.
         """
         from PyQt6.QtCore import QEvent
+        from PyQt6.QtWidgets import QWidget
         et = event.type()
         if et == QEvent.Type.FileOpen:
             path = event.file()
@@ -250,34 +251,20 @@ class MainWindow(MainWindowUI, QMainWindow):
                 return True
         elif hasattr(self, '_pages') and self._pages.currentWidget() is not self._editor:
             return super().eventFilter(obj, event)
-        elif et in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease) and self._is_silicon_tab():
-            return super().eventFilter(obj, event)
-        elif et == QEvent.Type.KeyPress:
+        elif et in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            if not isinstance(obj, QWidget) or QWidget.window(obj) is not self:
+                return super().eventFilter(obj, event)
+            if et == QEvent.Type.KeyPress and self._rotate_shortcut(event):
+                return True
+            if self._is_silicon_tab():
+                return super().eventFilter(obj, event)
+        if et == QEvent.Type.KeyPress:
             mods = event.modifiers()
             sc = self.scene
             if (self._sim_running and sc is not None
                     and not mods & Qt.KeyboardModifier.ControlModifier):
                 if (sc.handle_switch_key(event) or
                         sc.handle_keypad_key(event, True)):
-                    return True
-            if mods & Qt.KeyboardModifier.ControlModifier:
-                k = event.key()
-                if k in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
-                    pcb = self._active_pcb_editor()
-                    rotated = (pcb is not None and pcb.rotate_selected(delta=-90))
-                    if ((sc is not None and sc.rotate_selected(delta=-90))
-                            or rotated):
-                        self.statusBar().showMessage(
-                            "Rotado 90° a la izquierda (Ctrl+-)")
-                    return True
-                if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-                    sc = self.scene
-                    pcb = self._active_pcb_editor()
-                    rotated = (pcb is not None and pcb.rotate_selected(delta=90))
-                    if ((sc is not None and sc.rotate_selected(delta=90))
-                            or rotated):
-                        self.statusBar().showMessage(
-                            "Rotado 90° a la derecha (Ctrl++)")
                     return True
         elif et == QEvent.Type.KeyRelease:
             mods = event.modifiers()
@@ -292,6 +279,20 @@ class MainWindow(MainWindowUI, QMainWindow):
                 obj.showMenu()
         return super().eventFilter(obj, event)
 
+    def _rotate_shortcut(self, event):
+        from nodalab.ui.rotation import rotation_delta
+        delta = rotation_delta(event)
+        if not delta:
+            return False
+        if self._is_silicon_tab():
+            self._silicon.modify('clockwise' if delta > 0 else 'rotate')
+        else:
+            target = self._active_pcb_editor() if self._is_pcb_tab() else self.scene
+            if target is not None and target.rotate_selected(delta=delta):
+                self.statusBar().showMessage("↻ 90°" if delta > 0 else "↺ 90°")
+        event.accept()
+        return True
+
     def keyPressEvent(self, event):
         """Segunda red de seguridad: si por algún motivo el event filter
         no recibe el evento (envío sintético desde QTest, etc.), aún
@@ -304,27 +305,8 @@ class MainWindow(MainWindowUI, QMainWindow):
             sc.keyPressEvent(event)
             if event.isAccepted():
                 return
-        mod = event.modifiers()
-        if mod & Qt.KeyboardModifier.ControlModifier:
-            sc = self.scene
-            pcb = self._active_pcb_editor()
-            k = event.key()
-            if k in (Qt.Key.Key_Minus, Qt.Key.Key_Underscore):
-                rotated = (sc is not None and sc.rotate_selected(delta=-90))
-                rotated = pcb.rotate_selected(delta=-90) if pcb is not None else rotated
-                if rotated:
-                    self.statusBar().showMessage(
-                        "Rotado 90° a la izquierda (Ctrl+-)")
-                event.accept()
-                return
-            if k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
-                rotated = (sc is not None and sc.rotate_selected(delta=90))
-                rotated = pcb.rotate_selected(delta=90) if pcb is not None else rotated
-                if rotated:
-                    self.statusBar().showMessage(
-                        "Rotado 90° a la derecha (Ctrl++)")
-                event.accept()
-                return
+        if self._rotate_shortcut(event):
+            return
         super().keyPressEvent(event)
 
     # ── CLK (oscilador global) ────────────────────────────────────────────
@@ -703,7 +685,7 @@ class MainWindow(MainWindowUI, QMainWindow):
             self._configure_external_runtimes()
             self._update_tab_mode()
             if self._is_silicon_tab():
-                self.statusBar().showMessage(self.tr('Silicon'))
+                self.statusBar().showMessage(self.tr('Microelectronics'))
                 return
             if self._sheets[index].get('kind') == 'pcb':
                 self._sheets[index]['widget']._emit_selection()
@@ -808,7 +790,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         QMessageBox.about(
             self,
             self.tr("About NODALAB"),
-            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.4"),
+            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.5"),
         )
 
     def _undo_active_sheet(self):
@@ -2056,7 +2038,7 @@ class MainWindow(MainWindowUI, QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("NODALAB")
-    app.setApplicationVersion("0.1.4")
+    app.setApplicationVersion("0.1.5")
     # Use the app bundle icon in the macOS Dock.
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         app.setWindowIcon(QIcon(str(ASSETS / "nodalab.png")))

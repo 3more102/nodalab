@@ -1,5 +1,9 @@
 """SG13G2 tools for the active silicon cell."""
 from math import floor, ceil
+from pathlib import Path
+from hashlib import sha256
+import json
+from PyQt6.QtCore import QSettings
 from PyQt6.QtCore import Qt, QTimer, QObject, QRunnable, QThreadPool, pyqtSignal, QPointF
 from PyQt6.QtGui import QColor, QPen
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -44,7 +48,12 @@ class MaskTools:
         row.addWidget(self.flow, 1)
         run = QPushButton(self.tr('Run'))
         row.addWidget(run)
-        run.clicked.connect(lambda: self.host._open_eda_job(self.flow.currentData()))
+        run.clicked.connect(lambda: self.open_extracted() if self.flow.currentData() == 'external_pex'
+                            else self.verify_cell('all') if self.flow.currentData() == 'asic'
+                            else self.host._open_eda_job(self.flow.currentData().removeprefix('external_')))
+        self.flow.addItem(self.tr('External verification project…'), 'external_asic')
+        self.flow.addItem(self.tr('Open extracted SPICE…'), 'external_pex')
+
         side.addWidget(QLabel(self.tr('ACTIVE CELL · SG13G2')))
         row = QHBoxLayout()
         side.addLayout(row)
@@ -52,9 +61,17 @@ class MaskTools:
             b = QPushButton(self.tr('All') if stage=='all' else stage.upper())
             b.clicked.connect(lambda _, k=stage: self.verify_cell(k))
             row.addWidget(b)
+        self.references = {}
+        self.extractions = {}
+        ref = QPushButton(self.tr('LVS reference') + '…')
+        ref.clicked.connect(self.edit_reference)
+        side.addWidget(ref)
         b = QPushButton(self.tr('Post-layout simulation…'))
         b.clicked.connect(self.post_layout)
         side.addWidget(b)
+        self.psd_button = QPushButton(self.tr('Update legacy PMOS implants (pSD.i)'))
+        self.psd_button.clicked.connect(self.update_psd)
+        side.addWidget(self.psd_button)
         self.live = QCheckBox(self.tr('Live DRC · core rules'))
         side.addWidget(self.live)
         self.findings = QComboBox()
@@ -126,29 +143,65 @@ class MaskTools:
             pad = max(.5/self.canvas.units, box.width(), box.height())
             self.canvas.fitInView(box.adjusted(-pad,-pad,pad,pad), Qt.AspectRatioMode.KeepAspectRatio)
 
-    def verify_cell(self, stage):
+    def reference_key(self):
+        return sha256(f'{self.file}:{self.current}'.encode()).hexdigest()
+
+    def reference(self):
+        key = self.reference_key()
+        if self.file and key not in self.references:
+            raw = QSettings('NODALAB','Silicon').value(key, '{}')
+            self.references[key] = json.loads(raw)
+        return self.references.get(key, {})
+
+    def edit_reference(self):
+        from .lvs_reference import reference_dialog
+        ref = reference_dialog(self, self.reference().get('text', ''))
+        if ref:
+            key = self.reference_key()
+            self.references[key] = ref
+            if self.file:
+                QSettings('NODALAB','Silicon').setValue(key, json.dumps(ref))
+        return ref
+
+    def verify_cell(self, stage, simulate=False):
         from .dialogs.eda_jobs_dialog import EdaJobDialog
-        schematic = ''
-        if stage in ('lvs','all'):
-            schematic = QFileDialog.getOpenFileName(self, self.tr('Reference schematic'), '',
-                                                     'SPICE (*.cdl *.spice *.sp *.cir)')[0]
-            if not schematic:
-                return
-        folder = QFileDialog.getExistingDirectory(self, self.tr('Results folder'))
-        if not folder:
-            return
+        from .pex_preview import preview
         try:
-            project, directory = active_project(folder, write_layout(self.original, self.library),
-                                                self.current, stage, schematic)
-            EdaJobDialog(self, project, 'asic', directory).exec()
+            data = write_layout(self.original, self.library)
+            key = (self.current, sha256(data).digest())
+            cached = self.extractions.get(key)
+            if simulate and cached and Path(cached).is_file():
+                preview(self, cached)
+                return
+            ref = {}
+            if stage in ('lvs','all'):
+                ref = self.reference() or self.edit_reference()
+                if not ref:
+                    return
+            folder = (Path(self.file).parent / 'NODALAB-results' if self.file else
+                      Path.home() / '.nodalab' / 'eda' / 'results')
+            folder.mkdir(parents=True, exist_ok=True)
+            project, directory = active_project(folder, data, self.current, stage, ref.get('path',''),
+                                                reference_text=ref.get('text'))
+            dialog = EdaJobDialog(self, project, 'asic', directory)
+            if simulate:
+                dialog.worker.finished.connect(lambda: dialog.accept() if dialog.netlist else None)
+            dialog.exec()
+            if dialog.netlist:
+                self.extractions[key] = dialog.netlist
+                if simulate:
+                    preview(self, dialog.netlist)
         except (OSError, RuntimeError, ValueError) as exc:
             QMessageBox.warning(self, 'SG13G2', str(exc))
 
-    def post_layout(self):
+    def open_extracted(self):
         from .pex_preview import preview
         path = QFileDialog.getOpenFileName(self, 'KPEX', '', 'SPICE (*.spice *.sp *.cir)')[0]
         if path:
             preview(self, path)
+
+    def post_layout(self):
+        self.verify_cell('pex', simulate=True)
 
     def mos(self):
         dialog = QDialog(self)

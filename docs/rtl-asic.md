@@ -38,9 +38,9 @@ El modo por proyecto verifica un archivo GDSII. El editor permite verificar dire
 
 Para automatizar los trabajos, ejecuta `python -m nodalab.engine.native_eda_jobs testbench testbench.json resultados` o usa `asic`, `synthesis`, `physical` o `power` con el proyecto correspondiente. El comando devuelve 1 si falla una comprobación o existe una infracción de DRC, y 2 si falla la configuración.
 
-### Diseño interactivo en Silicio
+### Diseño interactivo en Microelectrónica
 
-Abre **Silicio** con ⇧⌘I en macOS o Ctrl+Mayús+I en Linux. Para repetir la prueba abre [INV.gds](../examples/asic/mask-inverter/INV.gds) y elige la celda INV. El editor trabaja con el PDK instalado en `~/.nodalab/eda/ihp-open-pdk/ihp-sg13g2` y comprueba la revisión `e73adb4045731ddec21634146d536380057f6a26`. El flujo por proyecto permite indicar otras rutas.
+Abre **Microelectrónica** con ⇧⌘I en macOS o Ctrl+Mayús+I en Linux. Para repetir la prueba abre [INV.gds](../examples/asic/mask-inverter/INV.gds) y elige la celda INV. El editor trabaja con el PDK instalado en `~/.nodalab/eda/ihp-open-pdk/ihp-sg13g2` y comprueba la revisión `e73adb4045731ddec21634146d536380057f6a26`. El flujo por proyecto permite indicar otras rutas.
 
 - **MOS** crea una instancia de una celda reutilizable de baja tensión. W es el ancho por dedo. L, W y las coordenadas usan una cuadrícula de 5 nm en diseños con unidad de 1 nm. El contacto de cuerpo queda a la izquierda, la compuerta común arriba y los contactos de fuente y drenador se alternan. Cablea explícitamente el cuerpo y las columnas que deban unirse. Comprueba la distancia a los contactos de pozo en dispositivos anchos.
 - En Metal1–5 selecciona el tipo 0 y pulsa **Autorruteo**. Marca dos puntos de la misma red. La búsqueda Manhattan evita las cajas de los otros conductores de esa capa y penaliza los codos. No deduce la conectividad de un esquema ni inserta vías. **Terminal** añade texto de puerto de tipo 25 sobre el metal.
@@ -51,7 +51,7 @@ Abre **Silicio** con ⇧⌘I en macOS o Ctrl+Mayús+I en Linux. Para repetir la 
 
 ### Ruteo multicapa y transitorio con PSP103
 
-Abre [INV-open.gds](../examples/asic/multilayer/INV-open.gds), elige INV y pulsa **Rutear redes** con ancho de 0,20 µm. Las etiquetas de **Terminal** del mismo nombre en la celda activa definen una red. La herramienta comprueba qué terminales ya están unidos, busca rutas entre islas por Metal1–5 y genera Via1–4 con metal de aterrizaje. Revisa continuidad y conflictos de nombres antes de guardar el cambio como una operación de deshacer. Comprueba los resultados con DRC y LVS usando [INV.cdl](../examples/asic/mask-inverter/INV.cdl). El [segundo ejemplo](../examples/asic/multilayer/ports.gds) incluye dos redes de tres terminales.
+Abre [INV-open.gds](../examples/asic/multilayer/INV-open.gds), elige INV y pulsa **Rutear redes** con ancho de 200 nm. Las etiquetas de **Terminal** del mismo nombre en la celda activa definen una red. La herramienta comprueba qué terminales ya están unidos, busca rutas entre islas por Metal1–5 y genera Via1–4 con metal de aterrizaje. Revisa continuidad y conflictos de nombres antes de guardar el cambio como una operación de deshacer. Comprueba los resultados con DRC y LVS usando [INV.cdl](../examples/asic/mask-inverter/INV.cdl). El [segundo ejemplo](../examples/asic/multilayer/ports.gds) incluye dos redes de tres terminales.
 
 El ruteador de celdas usa obstáculos rectangulares conservadores y orden secuencial. Una ruta puede bloquear a otra. No reubica rutas previas. Admite hasta 3000 conductores y 256 terminales de celda, sujeto al presupuesto de búsqueda. No sustituye la implementación de bloques digitales con OpenROAD.
 
@@ -145,14 +145,16 @@ Reproducir con `cargo test --manifest-path native/Cargo.toml --release independe
 
 El [bloque de referencia](../examples/asic/register/config.mk) define el área de diseño. [IHP ofrece varios encapsulados](https://github.com/IHP-GmbH/TO_Apr2025#packaging-options-and-bonding-plan). Para cerrar la validación física se requiere identificar el dado, encapsulado, montaje y PCB, obtener la respuesta unión-ambiente de esa configuración y usar cargas representativas. Solicitar al [servicio de prototipado de IHP](https://www.ihp-microelectronics.com/services/research-services/mpw-prototyping-service) las series de vida por geometría con temperatura del conductor, corriente, criterio de fallo y percentil coherentes, reservando condiciones independientes de control.
 
-### Diseño de silicio
+### Microelectrónica
 
-Abre **Espacios de trabajo → Silicio** con ⌘⇧I en macOS o Ctrl+Mayús+I en otros sistemas. Usa E para Esquemático y P para PCB con los mismos modificadores. Cada entorno conserva su pestaña y solo los esquemas incrementan el contador de hojas.
+Abre **Espacios de trabajo → Microelectrónica** con ⌘⇧I en macOS o Ctrl+Mayús+I en otros sistemas. Usa E para Esquemático y P para PCB con los mismos modificadores. Cada entorno conserva su pestaña y solo los esquemas incrementan el contador de hojas.
 
-![Edición de silicio en NODALAB](silicon-workspace.png)
+![Edición de máscaras en NODALAB](silicon-workspace.png)
 
+- **Material** asigna las capas 200–213 con tipo de dato 100 a Si, Ge, SiGe, GaAs, GaN, SiC, InP, SiO₂, Si₃N₄, HfO₂, Cu, Al, W y TiN, en ese orden. Es una convención local de GDSII. Si importas otro mapa con las mismas parejas, verifica su significado. Las reglas SG13G2 no validan esas capas.
+- **Ampliar a la cuadrícula** muestra 16 píxeles por paso. Elige 1, 5, 10 o 50 nm o introduce otro valor. La cuadrícula y el ancho se redondean a unidades de base de datos. La resolución geométrica no indica un nodo de fabricación.
 - **Nuevo** crea una biblioteca con la celda TOP y unidades de 1 nm. **Abrir GDSII** conserva las unidades del archivo. Elige capa y tipo de dato o selecciona una capa de dibujo si está instalado el mapa de SG13G2. La selección de capa no valida las reglas del proceso.
-- **Rectángulo** usa dos esquinas mediante arrastre. **Dimensiones** acepta posición y tamaño en µm. **Polígono** y **Pista** aceptan vértices sucesivos. Termina con Intro o clic derecho y cancela con Esc.
+- **Rectángulo** usa dos esquinas mediante arrastre. **Dimensiones** acepta posición y tamaño en nm. **Polígono** y **Pista** aceptan vértices sucesivos. Termina con Intro o clic derecho y cancela con Esc.
 - **Seleccionar** permite mover figuras. Usa R para girar, Supr para eliminar y **Aplicar a la selección** para cambiar capa, tipo y ancho de pista. Las coordenadas se redondean a unidades enteras de la base de datos.
 - **+ Celda** crea otra celda. Vuelve a TOP y usa **Instancia** para ubicarla. Edita los objetos internos desde su celda de origen. Los cambios se propagan a sus instancias.
 - **Guardar** escribe un archivo GDSII independiente de los archivos .csin y .kpcb. El asterisco de la pestaña indica cambios pendientes. Usa **Guardar como** para conservar el original.

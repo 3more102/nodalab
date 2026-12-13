@@ -11,7 +11,7 @@
 
 # NODALAB
 
-NODALAB is an open-source **EDA (electronic design automation)** application for drawing schematics, simulating analog, digital, and mixed-signal circuits, and laying out PCBs.
+NODALAB is an open-source **EDA (electronic design automation)** application for drawing schematics, simulating analog, digital, and mixed-signal circuits, laying out PCBs, and editing integrated circuit masks in GDSII.
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -37,14 +37,24 @@ The schematic editor integrates a multimeter, two-channel oscilloscope, and func
 - **Mixed signal** — internal bridges couple shared analog and digital nodes during co-simulation.
 - **Optional MCU simulation** — [RP2040 scripts and four AVR board profiles](docs/microcontroller-simulation.md).
 
+### Microelectronics
+
+Open **Microelectronics** with ⌘⇧I on macOS or Ctrl+Shift+I elsewhere. Pick **Material · Ge**, choose **1 nm**, then **Zoom to grid**. Draw a rectangle or a path and save the GDSII file. The cursor shows coordinates and displacement in nanometers. New files use a 1 nm database unit. Imported files keep their original resolution.
+
+The 14 material layers include Si, Ge, SiGe, GaAs, GaN, SiC, InP, dielectrics and conductors. These layer numbers encode drawing intent only. They supply neither device physics nor foundry rules. The [RTL and ASIC workflow](docs/rtl-asic.md) covers hierarchy, MOS placement, live checks and external verification for SG13G2.
+
 ### Components available from the editor
+
+Version 0.1.5 includes 89 analog presets. Search within a category by part number, voltage or footprint. Try `Zener 15 DO-41` to select a 1N4744A. Hover over a result to see its packages. See [model assumptions and pinouts](docs/component-library.md).
 
 | Category | Components |
 |---|---|
 | Passive | Resistor, potentiometer, capacitor, inductor, generic impedance |
 | Sources | DC voltage, AC voltage, current, function generator |
 | Semiconductors | Diode, LED (color-specific Vf), NPN/PNP BJT, N/P MOSFET, ideal op-amp, dual TL082 |
-| Converters | Ideal transformer, diode bridge rectifier |
+| Named parts | 1N4001–1N4007, 34 Zeners from 3.3 to 75 V, BC846–848 and BC856–858 gain groups, 78xx regulators and 7912 |
+| Sensors | PT100, PT1000, NTC, LM35, TMP36, TMP37 |
+| Converters | Ideal and center-tapped transformers, diode bridge rectifier |
 | Digital | AND, OR, NOT, NAND, NOR, XOR, DFF, JKFF, TFF, SRFF, binary counter, 2:1 MUX, NE555, logic state and clock |
 | Mixed signal | Automatic internal CMOS-level bridges; ADC/DAC are not canvas components |
 
@@ -60,17 +70,14 @@ into the schematic editor.
 
 ### PCB layout
 
-Generate a board from the schematic, assign footprints, route tracks and vias,
-and check clearances and unconnected nets with DRC.
+Transfer a `.csin` schematic to a `.kpcb` board. Select footprints, route tracks, differential pairs and vias, check clearances and unconnected nets, then export the BOM. The library includes 63 footprint definitions. Resistors, capacitors and inductors now have 0402, 0603, 1206, 1210 and 1812 options. Verify the land pattern and pin order against the exact part before fabrication.
 
 ### Additional tools
 
 - **Digital circuit analyzer** — truth tables, SOP/POS minimization and automatic construction of a gate circuit.
 - **Resistor calculator** — color code ↔ value conversion and E12/E24/E96 series.
 - **Power triangle** — P, Q, S, and power factor for AC analysis.
-- **SPICE interchange** — import and export R, C, L, independent sources and
-  diodes in `.cir`, `.net` or `.sp` files. Imported node names are preserved;
-  subcircuits, models and expressions are intentionally left untouched.
+- **SPICE interchange** — import and export passives, independent sources, diodes and supported BJT/MOSFET models. Review parser warnings for unsupported parameters and expressions.
 - **Themes** — support for customizable JSON themes. See [`themes/README.md`](themes/README.md) to create your own.
 
 ---

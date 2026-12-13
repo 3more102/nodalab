@@ -1,6 +1,9 @@
 # Registro de cambios
 
-## Sin publicar
+## 0.1.5 · Sin publicar
+
+- **Microelectrónica.** Capas de 14 materiales, dimensiones en nanómetros, ampliación a la cuadrícula y reutilización de la geometría calculada al editar celdas.
+- **Catálogo.** 56 referencias analógicas adicionales, búsqueda por modelo, voltaje o huella y 15 huellas SMD para pasivos.
 
 - **NODALAB.** Nuevo nombre e icono de la aplicación. Se conservan los formatos .csin y .kpcb.
 
@@ -14,7 +17,7 @@
 
 - **Identidad visual.** Actualización anterior de los recursos de marca para Windows, Linux y la documentación.
 
-- **Icono de macOS.** Luna llena ilustrada, rótulo geométrico y acabado de vidrio violeta. El paquete de la app incluye el icono Liquid Glass nativo por capas al compilar con Xcode. El instalador conserva la versión estática.
+- **Icono de macOS.** Cangrejo de cobre sobre fondo azul noche o grafito. El paquete de la app incluye el icono Liquid Glass nativo por capas al compilar con Xcode. El instalador conserva la versión estática.
 
 - **Modo táctil.** Vista → Modo táctil muestra una barra inferior con controles grandes y permite plegar el inspector. En el esquemático y la PCB, un toque selecciona y dos dedos desplazan o amplían el lienzo. La barra da acceso a cableado, ruteo y colocación de vías sin teclado.
 

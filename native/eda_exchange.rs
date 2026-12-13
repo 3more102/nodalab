@@ -182,7 +182,7 @@ struct Element {
     repetitions: usize,
 }
 
-fn gds_real(data: &[u8]) -> Result<f64, String> {
+pub(crate) fn gds_real(data: &[u8]) -> Result<f64, String> {
     let bits = u64::from_be_bytes(data.try_into().map_err(|_| "Invalid GDSII real")?);
     let fraction = (bits & ((1 << 56) - 1)) as f64 / (1u64 << 56) as f64;
     let sign = if bits >> 63 == 0 { 1.0 } else { -1.0 };

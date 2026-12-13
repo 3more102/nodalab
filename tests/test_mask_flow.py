@@ -49,3 +49,16 @@ def test_extracted_rc_is_simulated():
     assert .05<vo[300]<.16
     with pytest.raises(ValueError):
         mask_job('pex',netlist=net.replace('C1','Z1'))
+
+
+@pytest.mark.parametrize('n', [1, 4, 32])
+def test_pmos_implant_gate_margin(n):
+    from nodalab.ui.mos_labels import legacy_psd
+    shapes = mask_job('mos', pmos=True, w=1000, l=130, n=n, origin=[0, 0])
+    assert [y for x,y in shapes[1]['xy']] == [-300, -300, 1300, 1300, -300]
+    assert not legacy_psd(shapes)
+    old = shapes.copy()
+    old[1] = dict(shapes[1], xy=[[x, -200 if y < 0 else 1200] for x,y in shapes[1]['xy']])
+    assert legacy_psd(old) == shapes
+    old[1]['xy'][1][0] += 5
+    assert not legacy_psd(old)

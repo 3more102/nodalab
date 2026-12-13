@@ -53,6 +53,7 @@ class EdaJobDialog(QDialog):
         self.folder.setEnabled(False)
         self.trace = buttons.addButton(self.tr('Open trace'), QDialogButtonBox.ButtonRole.ActionRole)
         self.sim = buttons.addButton(self.tr('Simulate PEX…'), QDialogButtonBox.ButtonRole.ActionRole)
+        self.netlist = None
         self.sim.hide()
         self.trace.hide()
         self.trace.clicked.connect(self._open_trace)
@@ -124,6 +125,7 @@ class EdaJobDialog(QDialog):
             if check := result['pex']:
                 state = self.tr('Extracted') if check['netlist'] else self.tr('Tool error')
                 if check['netlist']:
+                    self.netlist = check['netlist']
                     from ..pex_preview import preview
                     self.sim.clicked.connect(lambda _, path=check['netlist']: preview(self,path))
                     self.sim.show()

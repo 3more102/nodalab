@@ -243,7 +243,7 @@ class MainWindowUI(WorkspaceNavigation):
             ('analyze', 'Analyze Circuit…', self._open_circuit_analyzer, None),
             ('bode', 'Bode / Transfer Analysis…', self._open_bode_analyzer, None),
             ('dc_sweep', 'DC source sweep…', self._open_dc_sweep, None),
-            ('silicon', 'Silicon', self._open_silicon, 'Ctrl+Shift+I'),
+            ('silicon', 'Microelectronics', self._open_silicon, 'Ctrl+Shift+I'),
             ('rtl_testbench', 'Run SystemVerilog testbench…', lambda: self._open_eda_job('testbench'), None),
             ('rtl_schematic', 'RTL schematic co-simulation…', lambda: self._open_eda_job('rtl'), None),
             ('rtl_synth', 'Run RTL synthesis…', lambda: self._open_eda_job('synthesis'), None),
@@ -428,7 +428,7 @@ class MainWindowUI(WorkspaceNavigation):
 
         self._tools_menu = menu_bar.addMenu(self.tr("Tools"))
         self._editor_menus = (edit_menu, view_menu, self._tools_menu)
-        self._silicon_menu = menu_bar.addMenu(self.tr('Silicon'))
+        self._silicon_menu = menu_bar.addMenu(self.tr('Microelectronics'))
         self._silicon_menu.addAction(self.tr('Open GDSII…'), lambda: self._silicon.choose())
         for key in ('gds_inspect', 'vcd_trace', 'rtl_testbench', 'rtl_synth',
                     'asic_route', 'asic_verify', 'asic_power'):

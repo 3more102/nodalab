@@ -2,7 +2,7 @@
 
 # NODALAB
 
-NODALAB es una aplicación **EDA (automatización del diseño electrónico)** de código abierto para dibujar esquemáticos, simular circuitos analógicos, digitales y de señal mixta, y diseñar placas PCB.
+NODALAB es una aplicación **EDA (automatización del diseño electrónico)** de código abierto para dibujar esquemáticos, simular circuitos analógicos, digitales y de señal mixta, diseñar placas PCB y editar máscaras de circuitos integrados en GDSII.
 
 [Read the English documentation in the project README](../README.md).
 
@@ -21,15 +21,26 @@ El editor integra un multímetro, un osciloscopio de dos canales y un generador 
 - **Análisis transitorio** — paso adaptativo con control de error LTE para circuitos analógicos lineales y no lineales.
 - **Motor digital** — simulación binaria a eventos con retardos de propagación.
 - **Señal mixta** — puentes internos acoplan nodos analógicos y digitales compartidos durante la co-simulación.
+- **Microcontroladores opcionales** — [RP2040 y cuatro perfiles AVR](microcontroller-simulation.md).
+
+### Microelectrónica
+
+Abre **Microelectrónica** con ⌘⇧I en macOS o Ctrl+Mayús+I en otros sistemas. Elige **Material · Ge**, selecciona **1 nm** y pulsa **Ampliar a la cuadrícula**. Dibuja un rectángulo o una pista y guarda el archivo GDSII. El cursor muestra las coordenadas y el desplazamiento en nanómetros. Los diseños nuevos usan una unidad de 1 nm y los importados conservan su resolución original.
+
+Las 14 capas de materiales incluyen Si, Ge, SiGe, GaAs, GaN, SiC, InP, dieléctricos y conductores. Los números de capa identifican el material en el dibujo. La simulación física y las reglas de fabricación requieren modelos de proceso específicos. La [guía de RTL y ASIC](rtl-asic.md) explica la jerarquía de celdas, la colocación de MOS, las comprobaciones en vivo y la verificación externa para SG13G2.
 
 ### Componentes disponibles desde el editor
+
+La versión 0.1.5 incluye 89 preajustes analógicos. Busca por referencia, voltaje o huella dentro de una categoría. Prueba con `Zener 15 DO-41` para elegir el 1N4744A. Al pasar el cursor por un resultado verás sus encapsulados. Consulta los [modelos y patillajes](component-library.md).
 
 | Categoría | Componentes |
 |---|---|
 | Pasivos | Resistor, Potenciómetro, Capacitor, Inductor, Impedancia genérica |
 | Fuentes | Voltaje DC, Voltaje AC, Corriente, Generador de funciones |
 | Semiconductores | Diodo, LED (Vf por color), BJT NPN/PNP, MOSFET N/P, Op-Amp ideal, TL082 dual |
-| Conversores | Transformador ideal, Puente de diodos rectificador |
+| Referencias | 1N4001–1N4007, 34 Zener de 3,3 a 75 V, grupos de ganancia BC846–848 y BC856–858, reguladores 78xx y 7912 |
+| Sensores | PT100, PT1000, NTC, LM35, TMP36, TMP37 |
+| Conversores | Transformadores ideales y con toma central, puente rectificador |
 | Digital | AND, OR, NOT, NAND, NOR, XOR, DFF, JKFF, TFF, SRFF, contador binario, MUX 2:1, NE555, estado lógico y reloj |
 | Señal mixta | Puentes CMOS internos automáticos; ADC/DAC no son componentes del canvas |
 
@@ -42,14 +53,16 @@ puentes A/D. No todos están conectados al editor de esquemáticos.
 - **Osciloscopio** — 2 canales diferenciales, base de tiempo y escala vertical configurables; puede leer el stream serie opcional de hardware.
 - **Generador de funciones** — senoidal, cuadrada y triangular con control de amplitud, frecuencia y offset.
 
+### Diseño PCB
+
+Transfiere un esquema `.csin` a una placa `.kpcb`. Asigna huellas, traza pistas, pares diferenciales y vías, comprueba separaciones y redes pendientes y exporta la lista de materiales. La biblioteca incluye 63 definiciones de huellas. Las resistencias, los condensadores y las bobinas incorporan opciones 0402, 0603, 1206, 1210 y 1812. Antes de fabricar, verifica las dimensiones y la numeración de los pads con la ficha del componente exacto.
+
 ### Herramientas auxiliares
 
 - **Analizador de circuitos digitales** — tablas de verdad, minimización SOP/POS y construcción automática de un circuito de compuertas.
 - **Calculadora de resistencias** — código de colores ↔ valor, serie E12/E24/E96.
 - **Triángulo de potencia** — P, Q, S y factor de potencia para análisis AC.
-- **Intercambio SPICE** — importa y exporta R, C, L, fuentes independientes y
-  diodos en archivos `.cir`, `.net` o `.sp`. Conserva los nombres de nodo;
-  subcircuitos, modelos y expresiones aún no se interpretan.
+- **Intercambio SPICE** — importa y exporta pasivos, fuentes independientes, diodos y modelos compatibles de BJT y MOSFET. Revisa las advertencias sobre parámetros y expresiones sin soporte.
 - **Temas** — soporte para temas JSON personalizables. Ver [`themes/README.md`](../themes/README.md) para crear el tuyo propio.
 
 ---

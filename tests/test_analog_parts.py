@@ -7,6 +7,7 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtWidgets import QApplication
 
+from nodalab.analog_parts import DIODE_MODELS, SOT23_BJTS, RECTIFIERS
 from nodalab.engine import CurrentSource, MNASolver, Resistor, VoltageSource, VoltageSourceAC
 from nodalab.pcb import build_pcb_board
 from nodalab.ui.document_controller import DocumentController
@@ -148,7 +149,7 @@ def test_platinum_rtd_nominal_curve(temperature, expected, kind, scale):
 
 @pytest.mark.parametrize('kind,current,voltage', [
     ('1N4148', 0.010, 0.71),
-    ('1N4007', 1.0, 1.10),
+    *((kind, 1.0, 1.10) for kind in RECTIFIERS),
     ('BAT54', 0.001, 0.24),
     ('SS14', 1.0, 0.46),
 ])
@@ -166,6 +167,9 @@ def test_named_diode_forward_voltage_under_load(kind, current, voltage):
     ('1N4733A', 0.049, 5.1),
     ('1N4736A', 0.037, 6.8),
     ('1N4742A', 0.021, 12.0),
+    ('1N4761A', 0.0033, 75.0),
+    *((k, m.breakdown[1], m.breakdown[0]) for k, m in DIODE_MODELS.items()
+      if m.breakdown and k not in ('1N4728A', '1N4733A', '1N4736A', '1N4742A', '1N4761A')),
 ])
 def test_zener_blocks_below_breakdown_and_clamps_at_test_current(kind, current, voltage):
     scene = CircuitScene()
@@ -221,13 +225,13 @@ def test_op_amp_follower_and_output_saturation(kind, supply, negative, headroom)
     ('2N7002', '', ('p3', 'p2', 'p1')),
     ('BC547B', '', ('p1', 'p3', 'p2')),
     ('BC557B', '', ('p1', 'p3', 'p2')),
-    ('BC847B', '', ('p3', 'p2', 'p1')),
+    *((k, '', ('p3', 'p2', 'p1')) for k in SOT23_BJTS if k != 'BC857B'),
     ('BC857B', '', ('p3', 'p2', 'p1')),
     ('1N4148', '', ('p1', 'p2')),
     ('1N4007', '', ('p1', 'p2')),
     ('BAT54', '', ('p1', '?', 'p2')),
     ('SS14', '', ('p2', 'p1')),
-    ('1N4733A', '', ('p1', 'p2')),
+    *((k, '', ('p1', 'p2')) for k, m in DIODE_MODELS.items() if m.breakdown or k in RECTIFIERS),
     ('NTCLE100E3103JB0', '', ('p1', 'p2')),
     ('PT100', '', ('p1', 'p2')),
     ('PT1000', '', ('p1', 'p2')),
@@ -283,7 +287,8 @@ def test_package_change_and_project_round_trip():
 
 @pytest.mark.parametrize('kind,sign,turn_on', [
     ('2N3904', 1, 4), ('2N3906', -1, -4), ('2N7002', 1, 5),
-    ('BC547B', 1, 4), ('BC557B', -1, -4), ('BC847B', 1, 4), ('BC857B', -1, -4),
+    ('BC547B', 1, 4), ('BC557B', -1, -4),
+    *((k, 1, 4) if p.symbol == 'BJT_NPN' else (k, -1, -4) for k, p in SOT23_BJTS.items()),
 ])
 def test_named_transistors_switch_current(kind, sign, turn_on):
     scene = CircuitScene()
@@ -299,3 +304,31 @@ def test_named_transistors_switch_current(kind, sign, turn_on):
         assert result['success'] and not result.get('warning'), result
         voltage = abs(result['voltages']['out'])
         assert voltage < 1 if on else voltage > 4.9
+
+
+def test_new_catalog_search_and_empty_results():
+    from nodalab.ui.dialogs.component_picker_dialog import ComponentPickerDialog
+    from nodalab.ui.items.component_item import ComponentItem
+    dialog = ComponentPickerDialog('D', [(k, k, '') for k in ('1N4001', '1N4744A')], ComponentItem, COLORS)
+    dialog.search.setText('zener 15 DO-41')
+    assert dialog.get_selected_type() == '1N4744A'
+    dialog.search.setText('unknown')
+    assert dialog.get_selected_type() is None and not dialog.place_btn.isEnabled()
+    dialog.close()
+
+
+@pytest.mark.parametrize('kind', ['R', 'C', 'L', 'C_CERAMIC'])
+@pytest.mark.parametrize('size', ['0402', '0603', '1206', '1210', '1812'])
+def test_smd_passive_options(kind, size):
+    test_numbered_pads_follow_physical_pinout(kind, f'{kind[0]}_{size}', ('p1', 'p2'))
+
+
+@pytest.mark.parametrize('v', [6, 8, 9, 15, 18, 24])
+def test_regulator_family(v):
+    kind = f'78{v:02}'
+    test_numbered_pads_follow_physical_pinout(kind, '', ('p1', 'p2', 'p3'))
+    scene = CircuitScene()
+    item = scene.place_component(kind, QPointF(), node1='in', node2='0', node3='out')
+    solved = MNASolver().solve_dc([*build_engine_components_for_item(item, scene.extract_netlist()),
+                                   VoltageSource('Vin', 'in', '0', v+4), Resistor('R', 'out', '0', 1000)])
+    assert solved['voltages']['out'] == pytest.approx(v, abs=.01)

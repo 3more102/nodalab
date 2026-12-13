@@ -135,7 +135,7 @@ class StartPage(QScrollArea):
         for kind, title, caption in [
                 ('schematic', self.tr('Schematic'), self.tr('Draw circuits and simulate signals.')),
                 ('pcb', 'PCB', self.tr('Lay out a standalone board in 2D and inspect it in 3D.')),
-                ('silicon', self.tr('Silicon'), self.tr('Inspect GDSII layers and run the RTL and ASIC flow.'))]:
+                ('silicon', self.tr('Microelectronics'), self.tr('Inspect GDSII layers and run the RTL and ASIC flow.'))]:
             card = QPushButton(objectName='workspaceCard')
             card.setAccessibleName(title)
             card.setToolTip(caption)
@@ -301,7 +301,7 @@ class WorkspaceNavigation:
             self._project_started = True
         if not hasattr(self, '_silicon'):
             self._silicon = SiliconWorkspace(self)
-            name = self.tr('Silicon')
+            name = self.tr('Microelectronics')
             self._sheets.append(dict(kind='silicon', scene=None, name=name,
                                      view=self._silicon.canvas, widget=self._silicon))
             self.tab_widget.addTab(self._silicon, name)

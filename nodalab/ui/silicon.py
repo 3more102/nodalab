@@ -5,14 +5,24 @@ from pathlib import Path
 
 from PyQt6.QtCore import QTimer, QSizeF, QSize, QPointF, Qt, QEvent, QSaveFile, QIODevice, QRectF
 from PyQt6.QtGui import QImage, QPainter, QFont, QShortcut, QUndoStack, QUndoCommand, QColor, QPainterPath, QPainterPathStroker, QPen, QTransform
-from PyQt6.QtWidgets import (QToolButton, QToolBar, QGraphicsPathItem, QTabWidget, QSizePolicy, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QButtonGroup, QInputDialog, QSpinBox, QDoubleSpinBox, QFileDialog, QGraphicsScene,
+from PyQt6.QtWidgets import (QToolTip, QToolButton, QToolBar, QGraphicsPathItem, QTabWidget, QSizePolicy, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QButtonGroup, QInputDialog, QSpinBox, QDoubleSpinBox, QFileDialog, QGraphicsScene,
                              QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMessageBox,
                              QPushButton, QSplitter, QVBoxLayout, QWidget)
 from nodalab.engine.native_exchange import inspect_exchange, write_layout
 from .mask_tools import MaskTools
 from .mask_canvas import MaskCanvas
+from .mos_labels import legacy_psd, instance_transforms, terminal_guides, guide_tooltip
 from .style import COLORS
 from .monochrome_icons import line_icon
+
+
+# Stable NODALAB drawing convention, independent of the installed foundry PDK.
+MATERIALS = {
+    200: 'Si', 201: 'Ge', 202: 'SiGe', 203: 'GaAs', 204: 'GaN',
+    205: 'SiC', 206: 'InP', 207: 'SiO₂', 208: 'Si₃N₄', 209: 'HfO₂',
+    210: 'Cu', 211: 'Al', 212: 'W', 213: 'TiN',
+}
+MATERIAL_DATATYPE = 100
 
 
 def geometry(cells, root):
@@ -31,18 +41,8 @@ def geometry(cells, root):
                 budget -= cols * rows
                 if budget < 0:
                     raise ValueError('Too many expanded instances. Open a smaller design.')
-                origin = QPointF(*xy[0])
-                dx = dy = QPointF()
-                if len(xy) == 3:
-                    dx = (QPointF(*xy[1]) - origin) / cols
-                    dy = (QPointF(*xy[2]) - origin) / rows
-                for i in range(cols):
-                    for j in range(rows):
-                        p = origin + i * dx + j * dy
-                        scale = shape['scale']
-                        local = QTransform().translate(p.x(), p.y()).rotate(shape['angle'])
-                        local.scale(scale, -scale if shape['mirror'] else scale)
-                        yield from walk(shape['ref'], local * transform, depth+1)
+                for local in instance_transforms(shape):
+                    yield from walk(shape['ref'], local * transform, depth+1)
                 continue
             points_left -= len(xy)
             if points_left < 0:
@@ -119,7 +119,7 @@ class Canvas(MaskCanvas):
             # Cache only visible mask geometry. Never bake the grid, DRC or selection into it.
             bounds = self.scene().itemsBoundingRect()
             factor = 2048 / max(bounds.width(), bounds.height(), 1)
-            image = QImage(2048, max(1, int(bounds.height()*factor)+1),
+            image = QImage(max(1, int(bounds.width()*factor)+1), max(1, int(bounds.height()*factor)+1),
                            QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
@@ -167,6 +167,10 @@ class Canvas(MaskCanvas):
             self.scale(.93, .93)
             self.centerOn(bounds.center())
 
+    def zoom_to_grid(self):
+        # Center the same location with 16 logical pixels per snap interval.
+        self.zoom(self.viewport().rect().center(), 16 / (self.pitch * self.transform().m11()))
+
     def zoom(self, point, factor):
         if .0000001 < self.transform().m11() * factor < 10000:
             self.navigate()
@@ -176,6 +180,13 @@ class Canvas(MaskCanvas):
             self.translate(diff.x(), diff.y())
 
     def viewportEvent(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            text = guide_tooltip(self, event.pos())
+            if text:
+                QToolTip.showText(event.globalPos(), text, self.viewport())
+                return True
+            QToolTip.hideText()
+
         if event.type() == QEvent.Type.NativeGesture and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
             self.zoom(event.position().toPoint(), 1 + event.value())
             return True
@@ -199,25 +210,27 @@ class Canvas(MaskCanvas):
 
 
 class Change(QUndoCommand):
-    def __init__(self, editor, name, before, after):
+    def __init__(self, editor, name, before, after, prepared=None):
         super().__init__()
         self.editor, self.name = editor, name
         self.before, self.after = before, after
+        self.prepared = prepared
 
     def redo(self):
-        self.editor.apply_cell(self.name, self.after)
+        self.editor.apply_cell(self.name, self.after, self.prepared)
+        self.prepared = None  # Never retain expanded geometry in the undo stack.
 
     def undo(self):
         self.editor.apply_cell(self.name, self.before)
 
 
 class RouteChange(QUndoCommand):
-    def __init__(self, editor, changes):
+    def __init__(self, editor, changes, replace=False):
         super().__init__()
         self.editor = editor
         self.top = editor.current
         self.before = {name: editor.library[name] for name in changes}
-        self.after = {name: dict(cell, shapes=cell['shapes'] + changes[name]['shapes'])
+        self.after = {name: dict(cell, shapes=([] if replace else cell['shapes']) + changes[name]['shapes'])
                       for name, cell in self.before.items()}
         editor.prepare({**editor.library, **self.after}, self.top)
 
@@ -241,7 +254,7 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.history.cleanChanged.connect(self.title)
         self.hidden = set()
         self.file = None
-        self.setWindowTitle(self.tr('Silicon'))
+        self.setWindowTitle(self.tr('Microelectronics'))
         self.resize(1120, 730)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 4)
@@ -316,8 +329,12 @@ class SiliconWorkspace(MaskTools, QWidget):
         for text, slot in [('MOS…',self.mos), ('Dimensions…',self.dimensions), ('Instance…',self.instance)]:
             tools.addAction(self.tr(text)).triggered.connect(lambda _, fn=slot: fn())
         tools.addSeparator()
-        for op, text in [('rotate','Rotate'),('duplicate','Duplicate'),('delete','Delete')]:
-            icon(tools, 'reload' if op=='rotate' else op, text, lambda k=op: self.modify(k))
+        for op, text in [('rotate','Rotate'), ('mirror_x','Mirror left/right (X)'),
+                         ('mirror_y','Mirror up/down (Y)'), ('duplicate','Duplicate'),('delete','Delete')]:
+            action = icon(tools, 'reload' if op=='rotate' else op, text, lambda k=op: self.modify(k))
+            if op == 'rotate':
+                action.setToolTip(self.tr('Rotate 90° (R)'))
+                icon(tools, 'align', 'Align MOS terminals (A)', self.canvas.begin_alignment)
         self.hint = QLabel()
         self.hint.setObjectName("mask_hint")
         outer.addWidget(self.hint)
@@ -345,9 +362,10 @@ class SiliconWorkspace(MaskTools, QWidget):
             row.addWidget(QLabel(self.tr(title)))
             field = QDoubleSpinBox() if decimal else QSpinBox()
             if decimal:
-                field.setDecimals(4)
-                field.setRange(.0001, 10000)
-                field.setSuffix(' µm')
+                field.setDecimals(3)
+                field.setRange(1, 10_000_000)
+                field.setSuffix(' nm')
+                field.setKeyboardTracking(False)
             else:
                 field.setRange(0, 32767)
             field.setValue(value)
@@ -360,19 +378,35 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.presets.addItem(self.tr('Custom layer'))
         self.presets.setMinimumContentsLength(16)
         self.presets.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        for layer, material in MATERIALS.items():
+            self.presets.addItem(f"{self.tr('Material')} · {material}  ({layer}/{MATERIAL_DATATYPE})",
+                                 (layer, MATERIAL_DATATYPE))
+        self.presets.setToolTip(self.tr('Material layers are experimental and outside SG13G2 rules.'))
         self.load_process_layers()
         side.addWidget(self.presets)
         self.presets.activated.connect(self.preset)
         self.layer.valueChanged.connect(self.sync_preset)
         self.datatype.valueChanged.connect(self.sync_preset)
-        self.grid = number('Grid', .05, True)
-        self.width_box = number('Width', .2, True)
+        self.grid = number('Grid', 50, True)
+        self.width_box = number('Width', 200, True)
+        quick = QHBoxLayout()
+        for nm in (1, 5, 10, 50):
+            button(quick, f'{nm} nm', lambda checked=False, n=nm: self.grid.setValue(n))
+        side.addLayout(quick)
+        button(side, 'Zoom to grid', self.canvas.zoom_to_grid)
         apply_row = QHBoxLayout()
         side.addLayout(apply_row)
         button(apply_row, 'Apply to selection', lambda: self.modify('properties'))
         button(apply_row, 'Route nets', self.route_nets)
         self.route_children = QCheckBox(self.tr('Include referenced cells'))
         side.addWidget(self.route_children)
+        self.show_pins = QCheckBox(self.tr('MOS terminals · S G D B') + '  (L)')
+        self.show_pins.setChecked(True)
+        self.show_pins.setToolTip(self.tr('S: source · G: gate · D: drain · B: body'))
+        self.show_pins.toggled.connect(lambda: self.canvas.viewport().update())
+        side.addWidget(self.show_pins)
+        for field in (self.grid, self.width_box):
+            field.valueChanged.connect(lambda _, box=field: self.quantize(box))
         self.grid.valueChanged.connect(lambda: self.canvas.viewport().update())
         side.addSpacing(6)
         side.addWidget(QLabel(self.tr('LAYERS  /  DATATYPE')))
@@ -405,7 +439,6 @@ class SiliconWorkspace(MaskTools, QWidget):
         try:
             data = ET.parse(path)
         except (OSError, ET.ParseError):
-            self.presets.hide()
             return
         for item in data.iter():
             name = item.findtext('name', '')
@@ -427,15 +460,26 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.presets.setCurrentIndex(0)
 
     def pick_layer(self, row):
-        layer, datatype = map(int, row.text().split('/'))
+        layer, datatype = map(int, row.data(Qt.ItemDataRole.UserRole).split('/'))
         self.layer.setValue(layer)
         self.datatype.setValue(datatype)
 
     def current_layer(self):
         return [self.layer.value(), self.datatype.value()]
 
+    def quantize(self, field):
+        step = self.canvas.nm_per_unit
+        field.setValue(max(1, round(field.value() / step)) * step)
+
+    def set_units(self, microns):
+        self.canvas.units = microns
+        for field in (self.grid, self.width_box):
+            field.setMinimum(self.canvas.nm_per_unit)
+            field.setSingleStep(self.canvas.nm_per_unit)
+            self.quantize(field)
+
     def track_width(self):
-        return max(1, round(self.width_box.value()/self.canvas.units))
+        return max(1, round(self.width_box.value()/self.canvas.nm_per_unit))
 
     def filter_layers(self, isolate):
         current = max(0, self.layers.currentRow())
@@ -451,9 +495,9 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.canvas.viewport().update()
         path.setVisible(visible)
         if visible:
-            self.hidden.discard(item.text())
+            self.hidden.discard(item.data(Qt.ItemDataRole.UserRole))
         else:
-            self.hidden.add(item.text())
+            self.hidden.add(item.data(Qt.ItemDataRole.UserRole))
             self.canvas.cancel()
 
     def choose(self, path=None):
@@ -486,7 +530,7 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.hidden.clear()
         self.history.clear()
         self.library = cells
-        self.canvas.units = report['dbu_m'] * 1e6
+        self.set_units(report['dbu_m'] * 1e6)
         self.cells.blockSignals(True)
         self.cells.clear()
         self.cells.addItems(report['top'] + sorted(set(cells)-set(report['top'])))
@@ -545,7 +589,8 @@ class SiliconWorkspace(MaskTools, QWidget):
             node.setTransform(QTransform.fromScale(1, -1))
             label = f'{layer} / {datatype}'
             self.paths[label] = node
-            row = QListWidgetItem(label)
+            material = MATERIALS.get(layer) if datatype == MATERIAL_DATATYPE else None
+            row = QListWidgetItem(f'{label} · {material}' if material else label)
             row.setForeground(color)
             row.setData(Qt.ItemDataRole.UserRole, label)
             node.setVisible(label not in self.hidden)
@@ -559,13 +604,24 @@ class SiliconWorkspace(MaskTools, QWidget):
         unit = self.canvas.units
         self.info.setText(self.tr('Cells {cells} · Layers {layers} · {w:.3f} × {h:.3f} µm').format(
             cells=len(self.library), layers=len(layers), w=rect.width()*unit, h=rect.height()*unit))
-        self.canvas.prepare_overview()
+        self.canvas.guides = terminal_guides(self.library, name) if abs(self.canvas.units-.001)<1e-10 else []
+        self.psd_updates = {}
+        if abs(unit-.001) < 1e-10:
+            for cell_name, cell in self.library.items():
+                if fixed := legacy_psd(cell['shapes']):
+                    self.psd_updates[cell_name] = dict(shapes=fixed)
+        self.psd_button.setVisible(bool(self.psd_updates))
+        self.show_pins.setVisible(bool(self.canvas.guides))
         self.schedule_check()
         if fit:
             self.canvas.fit()
 
+    def update_psd(self):
+        if self.psd_updates:
+            self.history.push(RouteChange(self, self.psd_updates, replace=True))
+
     def title(self):
-        name = self.tr('Silicon')
+        name = self.tr('Microelectronics')
         if self.file:
             name += ' · ' + self.file.name
         if not self.history.isClean():
@@ -577,7 +633,7 @@ class SiliconWorkspace(MaskTools, QWidget):
     def confirm_close(self):
         if self.history.isClean():
             return True
-        choice = QMessageBox.question(self, self.tr('Silicon'), self.tr('Save layout changes?'),
+        choice = QMessageBox.question(self, self.tr('Microelectronics'), self.tr('Save layout changes?'),
             QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard |
             QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save)
         return choice == QMessageBox.StandardButton.Discard or (
@@ -586,6 +642,7 @@ class SiliconWorkspace(MaskTools, QWidget):
     def new(self):
         if not self.confirm_close():
             return
+        self.references.clear()
         self.file = None
         self.original = b''
         self.library = {'TOP': {'shapes': []}}
@@ -595,7 +652,7 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.cells.clear()
         self.cells.addItem('TOP')
         self.cells.blockSignals(False)
-        self.canvas.units = .001
+        self.set_units(.001)
         self.sync_preset()
         self.display('TOP', {})
         self.select_btn.click()
@@ -657,7 +714,7 @@ class SiliconWorkspace(MaskTools, QWidget):
             self.canvas.target = target
             self.canvas.set_mode('instance')
 
-    def apply_cell(self, name, shapes):
+    def apply_cell(self, name, shapes, prepared=None):
         self.cells.blockSignals(True)
         if shapes is None:
             del self.library[name]
@@ -671,7 +728,8 @@ class SiliconWorkspace(MaskTools, QWidget):
         self.cells.blockSignals(False)
         if name != self.current or self.canvas.mode == 'instance':
             self.select_btn.click()
-        self.display(name, self.prepare(self.library, name), fit=name != self.current)
+        layers = prepared if prepared is not None else self.prepare(self.library, name)
+        self.display(name, layers, fit=name != self.current)
 
     def commit_shapes(self, shapes):
         if any(abs(x) > 2147483647 for s in shapes for pt in s['xy'] for x in pt):
@@ -683,29 +741,28 @@ class SiliconWorkspace(MaskTools, QWidget):
         if any(len(s['xy']) > 8191 for s in shapes):
             QMessageBox.warning(self, 'GDSII', self.tr('Too many vertices for a GDSII record.'))
             return
-        if any('ref' in s for s in shapes):
-            try:
-                self.prepare(dict(self.library, **{self.current: {'shapes': shapes}}), self.current)
-            except ValueError as exc:
-                QMessageBox.warning(self, 'GDSII', str(exc))
-                return
-        self.history.push(Change(self, self.current, before, shapes))
+        try:
+            layers = self.prepare({**self.library, self.current: {'shapes': shapes}}, self.current)
+        except ValueError as exc:
+            QMessageBox.warning(self, 'GDSII', str(exc))
+            return
+        self.history.push(Change(self, self.current, before, shapes, layers))
 
     def dimensions(self):
-        """Place a mask rectangle by its lower left corner and size, in micrometres."""
+        """Place a mask rectangle by its lower left corner and size, in nanometres."""
         dlg = QDialog(self)
         dlg.setWindowTitle(self.tr('Rectangle dimensions'))
         form = QFormLayout(dlg)
         fields = []
-        unit = self.canvas.units
+        unit = self.canvas.nm_per_unit
         x, y = self.canvas.cursor_xy
         for label, value, size in [('X', x*unit, False), ('Y', y*unit, False),
-                                  ('Width', 10., True), ('Height', 10., True)]:
+                                  ('Width', 10000., True), ('Height', 10000., True)]:
             field = QDoubleSpinBox()
             field.setDecimals(6)
             field.setRange(unit if size else -2147483647*unit, 2147483647*unit)
             field.setSingleStep(self.canvas.pitch*unit)
-            field.setSuffix(' µm')
+            field.setSuffix(' nm')
             field.setValue(value)
             fields.append(field)
             form.addRow(self.tr(label), field)
@@ -723,6 +780,15 @@ class SiliconWorkspace(MaskTools, QWidget):
             self.hidden.discard('%s / %s' % tuple(shape['layer']))
         self.commit_shapes(self.library[self.current]['shapes'] + [shape])
 
+    def instance_bounds(self, shape, visible_only=True):
+        sub = dict(self.library)
+        sub[None] = {'shapes': [shape]}
+        bounds = QRectF()
+        for key, path in geometry(sub, None):
+            if not visible_only or '%s / %s' % key not in self.hidden:
+                bounds = bounds.united(path.boundingRect())
+        return bounds
+
     def hit(self, pos):
         # Only edit shapes owned by this cell. Child geometry belongs to its own cell.
         shapes = self.library[self.current]['shapes']
@@ -730,17 +796,19 @@ class SiliconWorkspace(MaskTools, QWidget):
             shape = shapes[i]
             if 'ref' in shape or '%s / %s' % tuple(shape['layer']) in self.hidden:
                 continue
+            # Skip unrelated polygons before allocating any Qt paths at high zoom.
+            if 'width' not in shape and 'label' not in shape:
+                x, y = pos.x(), pos.y()
+                if all(px < x for px, _ in shape['xy']) or all(px > x for px, _ in shape['xy']):
+                    continue
+                if all(py < y for _, py in shape['xy']) or all(py > y for _, py in shape['xy']):
+                    continue
             path = next(geometry({'local': {'shapes': [shape]}}, 'local'))[1]
             if path.contains(pos):
                 return i, path
         for i, shape in enumerate(shapes):
             if 'ref' in shape:
-                sub = dict(self.library)
-                sub[None] = {'shapes': [shape]}
-                bounds = QRectF()
-                for key, path in geometry(sub, None):
-                    if '%s / %s' % key not in self.hidden:
-                        bounds = bounds.united(path.boundingRect())
+                bounds = self.instance_bounds(shape)
                 if bounds.contains(pos):
                     highlight = QPainterPath()
                     highlight.addRect(bounds)
@@ -757,7 +825,7 @@ class SiliconWorkspace(MaskTools, QWidget):
         if operation == 'delete':
             shapes.pop(i)
         else:
-            if operation in ('rotate', 'duplicate') and 'ref' in shape:
+            if operation == 'duplicate' and 'ref' in shape:
                 self.hint.setText(self.tr('Use Instance to place another cell.'))
                 return
             if operation == 'duplicate':
@@ -765,9 +833,34 @@ class SiliconWorkspace(MaskTools, QWidget):
                 shape.pop('original', None)
                 i = len(shapes)
                 shapes.append(shape)
-            if operation == 'rotate':
+            if operation in ('rotate', 'clockwise', 'mirror_x', 'mirror_y'):
                 a, b = shape['xy'][0]
-                shape['xy'] = [(a-y+b, b+x-a) for x,y in shape['xy']]
+                if 'ref' in shape:
+                    # Rotate the complete instance about its center, including any array vectors.
+                    step = 5 if abs(self.canvas.units-.001)<1e-10 else 1
+                    # Round in local axes so four quarter turns never accumulate grid drift.
+                    axes = QTransform().rotate(shape['angle']).scale(1, -1 if shape['mirror'] else 1)
+                    center = self.instance_bounds(shape, visible_only=False).center()
+                    local = axes.inverted()[0].map(center - QPointF(a, b))
+                    offset = axes.map(QPointF(round(local.x()/step)*step, round(local.y()/step)*step))
+                    a, b = a + round(offset.x()), b + round(offset.y())
+                    if operation.startswith('mirror'):
+                        # GDS reflects local Y before rotation. Reflect in world axes.
+                        shape['mirror'] = not shape['mirror']
+                        shape['angle'] = ((180 if operation == 'mirror_x' else 0) - shape['angle']) % 360
+                    else:
+                        shape['angle'] = (shape['angle'] + (90 if operation == 'rotate' else -90)) % 360
+                if operation == 'mirror_x':
+                    # Keep a single gate on its existing input column.
+                    gates = [g.center.x() for g in self.canvas.guides if g.owner == i and g.label == 'G']
+                    axis = round(2*gates[0]) if len(gates) == 1 else 2*a
+                    shape['xy'] = [(axis-x, y) for x,y in shape['xy']]
+                elif operation == 'mirror_y':
+                    shape['xy'] = [(x, 2*b-y) for x,y in shape['xy']]
+                elif operation == 'clockwise':
+                    shape['xy'] = [(a+y-b, b-x+a) for x,y in shape['xy']]
+                else:
+                    shape['xy'] = [(a-y+b, b+x-a) for x,y in shape['xy']]
             elif operation == 'properties':
                 if 'ref' in shape:
                     return
@@ -779,3 +872,12 @@ class SiliconWorkspace(MaskTools, QWidget):
                 shape['xy'] = [(x+dx, y+dy) for x,y in shape['xy']]
             shapes[i] = shape
         self.commit_shapes(shapes)
+        if operation in ('rotate', 'clockwise', 'mirror_x', 'mirror_y', 'move') and self.library[self.current]['shapes'] == shapes:
+            self.canvas.selected = i
+            if 'ref' not in shape:
+                self.canvas.preview = next(geometry({'local': {'shapes': [shape]}}, 'local'))[1]
+                self.canvas.viewport().update()
+                return
+            self.canvas.preview.addRect(self.instance_bounds(shape))
+            self.hint.setText(f"{shape['ref']}  ·  {shape['angle']:g}°  ·  " + self.tr('R to rotate'))
+            self.canvas.viewport().update()

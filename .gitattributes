@@ -1,0 +1,5 @@
+# Generated physical-design results remain versionable without huge text patches.
+artifacts/**/*.lvsdb -diff
+artifacts/**/*.lyrdb -diff
+artifacts/**/*.spef -diff
+artifacts/**/6_final.def -diff

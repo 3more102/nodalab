@@ -375,6 +375,11 @@ class PcbView(CanvasView):
         if event.key() == Qt.Key.Key_F and editor.flip_selected():
             event.accept()
             return
+        from .rotation import rotation_delta
+        delta = rotation_delta(event)
+        if delta and editor.rotate_selected(delta):
+            event.accept()
+            return
         if event.key() == Qt.Key.Key_R and editor.rotate_selected():
             event.accept()
             return

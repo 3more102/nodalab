@@ -172,7 +172,7 @@ class PcbTransferTest(unittest.TestCase):
         board = build_pcb_board(scene)
 
         self.assertEqual(footprint_names_for_type('R'),
-                         ('R_Axial_P10.16mm', 'R_0805'))
+                         ('R_Axial_P10.16mm', 'R_0805', 'R_0402', 'R_0603', 'R_1206', 'R_1210', 'R_1812'))
         self.assertEqual(resolve_footprint('R', 'R_0805').name, 'R_0805')
         resistor = board.footprints[0]
         self.assertEqual(resistor.footprint_name, 'R_0805')

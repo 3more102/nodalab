@@ -104,7 +104,8 @@ fn mos(pmos: bool, w: i64, l: i64, n: i64, origin: Point) -> Result<Value, Strin
     let right = 400 + n * pitch;
     rect(1, 0, 0, right, w);
     if pmos {
-        rect(14, -200, -200, right + 200, w + 200);
+        // SG13G2 pSD.i: enclose both ends of every LV PFET gate by 300 nm.
+        rect(14, -200, -300, right + 200, w + 300);
         rect(31, -1500, -500, right + 500, w + 900);
     }
     // Separate bulk terminal to the left, for an explicit well/substrate bias.

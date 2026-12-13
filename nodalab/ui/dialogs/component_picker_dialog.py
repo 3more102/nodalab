@@ -7,11 +7,12 @@ from PyQt6.QtGui import QBrush, QColor, QFont, QPainter
 from PyQt6.QtWidgets import (
     QDialog, QFrame, QGraphicsItem, QGraphicsScene, QGraphicsView,
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
-    QVBoxLayout, QScroller,
+    QVBoxLayout, QScroller, QLineEdit,
 )
 
 
-from nodalab.analog_parts import ANALOG_PARTS
+from nodalab.analog_parts import ANALOG_PARTS, DIODE_MODELS, FIXED_REGULATORS
+from nodalab.pcb import FOOTPRINT_OPTIONS
 from nodalab.ui.monochrome_icons import line_icon
 
 
@@ -78,6 +79,10 @@ class ComponentPickerDialog(QDialog):
         layout.setSpacing(12)
 
         left = QVBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(self.tr('Part, voltage or footprint'))
+        self.search.setClearButtonEnabled(True)
+        left.addWidget(self.search)
         self.list_widget = QListWidget()
         self.list_widget.setFont(QFont('Menlo', 10))
         names = {
@@ -119,6 +124,11 @@ class ComponentPickerDialog(QDialog):
         for component in self._components:
             ctype, label, sym = component[:3]
             label = names.get(label, label)
+            diode = DIODE_MODELS.get(ctype)
+            if diode and diode.breakdown:
+                label += f' · Zener {diode.breakdown[0]:g} V'
+            elif ctype in FIXED_REGULATORS:
+                label += f' · {FIXED_REGULATORS[ctype][0]:g} V'
             if ctype == 'KEYPAD4X4':
                 item = QListWidgetItem(line_icon('keypad'), label)
             else:
@@ -128,6 +138,7 @@ class ComponentPickerDialog(QDialog):
                 if reference:
                     item.setText(f"{item.text()}\n      Pinout · {reference}")
             item.setData(Qt.ItemDataRole.UserRole, ctype)
+            item.setToolTip(', '.join(FOOTPRINT_OPTIONS.get(ctype, ())))
             self.list_widget.addItem(item)
         self.list_widget.currentRowChanged.connect(self._update_preview)
         self.list_widget.itemDoubleClicked.connect(self.accept)
@@ -164,9 +175,25 @@ class ComponentPickerDialog(QDialog):
         right.addStretch()
         layout.addLayout(right, 2)
 
-        self.list_widget.setCurrentRow(0)
+        self.search.textChanged.connect(self._filter)
+        self._filter('')
+
+    def _filter(self, query):
+        first = -1
+        for row in range(self.list_widget.count()):
+            item = self.list_widget.item(row)
+            kind = item.data(Qt.ItemDataRole.UserRole)
+            part = ANALOG_PARTS.get(kind)
+            terms = f'{kind} {item.text()} {item.toolTip()} {part.symbol if part else ""}'
+            visible = all(token in terms.casefold() for token in query.casefold().split())
+            item.setHidden(not visible)
+            if visible and first == -1:
+                first = row
+        self.list_widget.setCurrentRow(first)
+        self.place_btn.setEnabled(first >= 0)
 
     def _update_preview(self, row: int):
+        self._selected_type = None
         self.preview_scene.clear()
         if row < 0 or row >= self.list_widget.count():
             return

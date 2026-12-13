@@ -28,15 +28,26 @@ class DiodePreset:
 
 
 # Nominal forward fits at room temperature. Source data in docs/component-library.md.
+# Vishay 1N4728A–1N4761A. Vz (V), Izt (mA), Zzt max (ohms).
+ZENER_POINTS = (
+    (3.3, 76, 10), (3.6, 69, 10), (3.9, 64, 9), (4.3, 58, 9),
+    (4.7, 53, 8), (5.1, 49, 7), (5.6, 45, 5), (6.2, 41, 2),
+    (6.8, 37, 3.5), (7.5, 34, 4), (8.2, 31, 4.5), (9.1, 28, 5),
+    (10, 25, 7), (11, 23, 8), (12, 21, 9), (13, 19, 10),
+    (15, 17, 14), (16, 15.5, 16), (18, 14, 20), (20, 12.5, 22),
+    (22, 11.5, 23), (24, 10.5, 25), (27, 9.5, 35), (30, 8.5, 40),
+    (33, 7.5, 45), (36, 7, 50), (39, 6.5, 60), (43, 6, 70),
+    (47, 5.5, 80), (51, 5, 95), (56, 4.5, 110), (62, 4, 125),
+    (68, 3.7, 150), (75, 3.3, 175),
+)
+RECTIFIERS = tuple(f'1N400{i}' for i in range(1, 8))
 DIODE_MODELS = {
     '1N4148': DiodePreset(2.5e-9, 1.8, 0.65),
-    '1N4007': DiodePreset(1.5e-9, 1.9, 0.10),
+    **dict.fromkeys(RECTIFIERS, DiodePreset(1.5e-9, 1.9, 0.10)),
     'BAT54': DiodePreset(2e-7, 1.1, 2.2),
     'SS14': DiodePreset(1e-5, 1.15, 0.12),
-    '1N4728A': DiodePreset(1e-9, 1.8, 0.2, (3.3, 0.076, 10.0)),
-    '1N4733A': DiodePreset(1e-9, 1.8, 0.2, (5.1, 0.049, 7.0)),
-    '1N4736A': DiodePreset(1e-9, 1.8, 0.2, (6.8, 0.037, 3.5)),
-    '1N4742A': DiodePreset(1e-9, 1.8, 0.2, (12.0, 0.021, 9.0)),
+    **{f'1N{i}A': DiodePreset(1e-9, 1.8, 0.2, (v, ma / 1000, z))
+       for i, (v, ma, z) in enumerate(ZENER_POINTS, 4728)},
 }
 
 # NTCLE100E3 nominal resistance at 25 °C and B(25/85) in kelvin.
@@ -60,8 +71,7 @@ VOLTAGE_SENSORS = {
 RTD_RESISTANCES = {'PT100': 100.0, 'PT1000': 1000.0}
 # Nominal output, typical dropout and quiescent current (V, V, A).
 FIXED_REGULATORS = {
-    '7805': (5.0, 2.0, 0.006),
-    '7812': (12.0, 2.0, 0.006),
+    **{f'78{v:02}': (float(v), 2.0, 0.006) for v in (5, 6, 8, 9, 12, 15, 18, 24)},
     '7912': (-12.0, 1.1, 0.003),
 }
 TRANSFORMERS = ('XFMR', 'XFMR_CT')
@@ -70,6 +80,14 @@ TEMPERATURE_RANGES = {
     **dict.fromkeys(RTD_RESISTANCES, (-200.0, 850.0)),
     **dict.fromkeys(NTC_MODELS, (-40.0, 125.0)),
     **{kind: params[-2:] for kind, params in VOLTAGE_SENSORS.items()},
+}
+# Representative DC gains per selection group. Voltage limits are not simulated.
+SOT23_BJTS = {
+    f'BC{family}{group}': AnalogPart(symbol, 'Q', gain, 'hFE')
+    for symbol, families in [('BJT_NPN', (846, 847, 848)), ('BJT_PNP', (856, 857, 858))]
+    for family in families
+    for group, gain in [('A', 160.), ('B', 290.), ('C', 500.)]
+    if group != 'C' or family not in (846, 856)
 }
 ANALOG_PARTS = {
     **{kind: AnalogPart('REGULATOR', 'U', spec[0], 'V')
@@ -86,8 +104,7 @@ ANALOG_PARTS = {
     'MMBT3906': AnalogPart('BJT_PNP', 'Q', 120.0, 'hFE'),
     'BC547B': AnalogPart('BJT_NPN', 'Q', 290.0, 'hFE'),
     'BC557B': AnalogPart('BJT_PNP', 'Q', 290.0, 'hFE'),
-    'BC847B': AnalogPart('BJT_NPN', 'Q', 290.0, 'hFE'),
-    'BC857B': AnalogPart('BJT_PNP', 'Q', 290.0, 'hFE'),
+    **SOT23_BJTS,
     **{kind: AnalogPart('D', 'D', model.saturation_current, 'A')
        for kind, model in DIODE_MODELS.items()},
     **dict.fromkeys(NTC_MODELS, AnalogPart('R', 'RT', 25.0, '°C')),

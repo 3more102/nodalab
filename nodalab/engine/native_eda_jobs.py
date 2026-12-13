@@ -204,13 +204,16 @@ def mask_job(op, **params):
     return _call('run_eda_job', (c.c_uint8, c.c_char_p), 5, _encode(dict(op=op, **params)))
 
 
-def active_project(directory, data, top, stage='drc', schematic='', live=False):
+def active_project(directory, data, top, stage='drc', schematic='', live=False, reference_text=None):
     """Persist the exact GDS snapshot and a reproducible verification project."""
     folder = Path(mkdtemp(prefix='sg13g2-', dir=directory))
     (folder / 'input.gds').write_bytes(data)
     config = dict(layout='input.gds', top=top, stage=stage, drc='core' if live else 'full',
                   pdk=str(Path.home() / '.nodalab/eda/ihp-open-pdk/ihp-sg13g2'),
                   revision='e73adb4045731ddec21634146d536380057f6a26')
+    if reference_text:
+        schematic = folder / 'reference.cdl'
+        schematic.write_text(reference_text, encoding='utf-8')
     if schematic:
         config['schematic'] = str(Path(schematic).resolve())
     path = folder / 'verification.json'

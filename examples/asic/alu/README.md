@@ -4,7 +4,7 @@ Fuente de dgarciag44, [revisión f16b721](https://github.com/dgarciag44/ttihp-ve
 
 ## Cómo repetir la prueba
 
-1. En Silicio, ejecuta como bancos SystemVerilog original-core.json y corrected-core.json. El primero debe fallar. Los proyectos original-serial.json y corrected-serial.json prueban la interfaz serie. Se necesita Icarus Verilog.
+1. En Microelectrónica, ejecuta como bancos SystemVerilog original-core.json y corrected-core.json. El primero debe fallar. Los proyectos original-serial.json y corrected-serial.json prueban la interfaz serie. Se necesita Icarus Verilog.
 2. En esta carpeta ejecuta `yosys prove.ys` para comprobar por SAT la salida y las banderas combinacionales del núcleo corregido. La referencia conserva Overflow solo en suma y devuelve cero en los códigos 6 y 7. La resta usa Carry como ausencia de préstamo.
 3. En colocación y ruteo abre ppa.json para comparar cuatro perfiles, physical.json para implementar el diseño IHP con las protecciones o sky130hd.json para el segundo proceso. Los JSON usan la instalación local de ORFS en ~/.nodalab/eda y el lanzador ~/.nodalab/bin/nodalab-orfs-make. Se requiere la revisión indicada en los proyectos y las plataformas correspondientes, incluido sky130hs/rcx_patterns.rules para sky130hd. Revisa los Makefiles antes de ejecutarlos.
 4. Para IHP, asigna PHYS al directorio de resultados ihp-sg13g2/alu/base y PL al de la plataforma. Con el Python de KLayout ejecuta `python finish.py "$PHYS/6_final.gds" alu.gds` en una carpeta sin ese archivo de salida. El ajuste está limitado a este diseño. Ejecuta `openroad -exit reference.tcl` con PHYS y PL exportadas y concatena physical.cdl con "$PL/cdl/sg13g2_stdcell.cdl" en physical-ref.cdl. Repite DRC y LVS con ambos archivos nuevos.
