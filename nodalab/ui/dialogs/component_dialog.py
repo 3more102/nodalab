@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt
 
+from nodalab.resistive_sensors import PROFILES, SENSORS, THERMAL, TIMING, resistance
 from nodalab.analog_parts import DIODE_MODELS, FIXED_REGULATORS, TEMPERATURE_RANGES, TRANSFORMERS
 from nodalab.ui.style import parse_si_value, format_si_value
 from nodalab.ui.component_metadata import (
@@ -112,10 +113,10 @@ class ComponentDialog(QDialog):
                 padding: 4px;
             }}
             QPushButton {{
-                background: {colors['component']}; color: white;
+                background: {colors['comp_body']}; color: {colors['text']}; border: 1px solid {colors['panel_brd']};
                 border-radius: 4px; padding: 6px 16px;
             }}
-            QPushButton:hover {{ background: {colors['comp_sel']}; }}
+            QPushButton:hover {{ border-color: {colors['text_dim']}; }}
         """)
         self.item = item
         self._build_ui()
@@ -250,6 +251,78 @@ class ComponentDialog(QDialog):
                 layout.addRow(self.tr('Each half (V RMS)'), half_voltage)
         elif self.item.comp_type in DIODE_MODELS or self.item.comp_type in FIXED_REGULATORS:
             layout.addRow(self.tr('Model'), QLabel(self.item.comp_type))
+        elif self.item.comp_type in SENSORS:
+            sensor = SENSORS[self.item.comp_type]
+
+            def field(spec, value):
+                box = QDoubleSpinBox()
+                box.setDecimals(6 if spec in TIMING.values() else 4)
+                box.setRange(spec.minimum, spec.maximum)
+                box.setValue(value)
+                box.setSingleStep(.01 if spec.maximum <= 50 else 1)
+                layout.addRow(self.tr(spec.label), box)
+                return box
+
+            self.value_spin = field(sensor.stimulus, self.item.value)
+            self.sensor_fields = {key: field(spec, self.item.sensor_params[key])
+                                  for key, spec in sensor.parameters.items()}
+            self.equivalent = QLabel()
+            layout.addRow(self.tr('Initial resistance'), self.equivalent)
+
+            def refresh():
+                if self.item.comp_type == 'PTC_SWITCH':
+                    self.sensor_fields['hot'].setMinimum(self.sensor_fields['cold'].value())
+                if self.item.comp_type == 'FSR':
+                    self.sensor_fields['open'].setMinimum(self.sensor_fields['r1'].value())
+                if self.item.comp_type == 'LDR':
+                    self.sensor_fields['dark'].setMinimum(self.sensor_fields['r10'].value())
+                ohms = resistance(self.item.comp_type, self.value_spin.value(),
+                                  {k: box.value() for k, box in self.sensor_fields.items()})
+                self.equivalent.setText(f'{ohms:.9g} Ω')
+
+            for box in (self.value_spin, *self.sensor_fields.values()):
+                box.valueChanged.connect(refresh)
+            refresh()
+            layout.setSpacing(6)
+            drive = self.item.sensor_drive
+            self.profile = QComboBox()
+            for key, label in PROFILES.items():
+                self.profile.addItem(self.tr(label), key)
+            self.profile.setCurrentIndex(self.profile.findData(drive['mode']))
+            layout.addRow(self.tr('Transient stimulus'), self.profile)
+            self.target = QDoubleSpinBox()
+            self.target.setDecimals(4)
+            self.target.setRange(sensor.stimulus.minimum, sensor.stimulus.maximum)
+            self.target.setValue(drive['target'])
+            self.target.setSuffix(' ' + sensor.unit)
+            layout.addRow(self.tr('Target'), self.target)
+            self.lag = QCheckBox(self.tr('First-order response'))
+            self.lag.setChecked(drive['lag'])
+            self.heating = QCheckBox(self.tr('Self-heating'))
+            self.heating.setChecked(drive['heating'])
+            layout.addRow(self.lag)
+            layout.addRow(self.heating)
+            self.timing = {k: field(spec, drive[k]) for k, spec in TIMING.items()}
+            for box in self.timing.values():
+                box.setSingleStep(.01)
+            self.timing['theta'].setSingleStep(1)
+
+            def show_profile():
+                mode = self.profile.currentData()
+                varying = mode != 'constant'
+                heat = self.heating.isChecked()
+                layout.setRowVisible(self.heating, self.item.comp_type in THERMAL)
+                layout.setRowVisible(self.lag, varying and not heat)
+                layout.setRowVisible(self.target, varying)
+                layout.setRowVisible(self.timing['delay'], varying)
+                layout.setRowVisible(self.timing['duration'], mode in ('ramp', 'cycle'))
+                layout.setRowVisible(self.timing['theta'], heat)
+                layout.setRowVisible(self.timing['tau'], heat or (varying and self.lag.isChecked()))
+
+            self.profile.currentIndexChanged.connect(show_profile)
+            self.heating.toggled.connect(show_profile)
+            self.lag.toggled.connect(show_profile)
+            show_profile()
         elif self.item.comp_type in TEMPERATURE_RANGES:
             self.value_spin = QDoubleSpinBox()
             self.value_spin.setRange(*TEMPERATURE_RANGES[self.item.comp_type])
@@ -584,6 +657,13 @@ class ComponentDialog(QDialog):
             'ac_mode': self._mode_combo.currentText() if self._mode_combo else 'rms',
             'led_color': self._led_color_combo.currentData() if self._led_color_combo else 'red',
         }
+        if self.item.comp_type in SENSORS:
+            data['sensor_drive'] = dict(manual=False, mode=self.profile.currentData(), target=self.target.value(),
+                                        lag=self.lag.isChecked(), heating=self.heating.isChecked(),
+                                        **{k: box.value() for k, box in self.timing.items()})
+            if self.profile.currentData() == self.item.sensor_drive['mode']:
+                data['sensor_drive']['manual'] = self.item.sensor_drive.get('manual', False)
+            data['sensor_params'] = {k: box.value() for k, box in self.sensor_fields.items()}
         if self._switch_key_edit is not None:
             data['switch_key'] = self._switch_key_edit.text().strip()
         if self._switch_position_combo is not None:

@@ -185,7 +185,7 @@ class HardwareSourceDialog(QDialog):
                 background: {body}; color: {text};
                 border: 1px solid {border}; border-radius: 4px; padding: 4px 12px;
             }}
-            QPushButton:hover {{ background: {hover}; color: white; }}
+            QPushButton:hover {{ border-color: {text}; color: {text}; }}
         """)
 
     def _refresh_ports(self):

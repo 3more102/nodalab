@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from typing import Iterable
 
+from nodalab.resistive_sensors import SENSORS, active, resistance
 from nodalab.analog_parts import ANALOG_PARTS, CAPACITOR_TYPES, DIODE_MODELS, NTC_MODELS, ntc_resistance
 from nodalab.engine.native_spice import SpiceParameters, import_deck
 
@@ -341,7 +342,7 @@ def export_netlist(components: Iterable, pin_node: dict[str, str], title: str) -
             fields = ' '.join(f'{key.upper()}={value:.12g}' for key, value in transistor.items())
             transistor_models.append(f'.model {model_name} {family}({fields})')
             continue
-        if item.comp_type in NTC_MODELS:
+        if item.comp_type in NTC_MODELS or item.comp_type in SENSORS:
             kind = "R"
         if kind is None:
             if item.comp_type not in {"GND", "NODE", "NET_LABEL_IN", "NET_LABEL_OUT"}:
@@ -357,11 +358,18 @@ def export_netlist(components: Iterable, pin_node: dict[str, str], title: str) -
             lines.append(f"{item.name} {n2} {n1} DC {bias} AC {format_value(item.value)} {item.phase_deg:.9g}")
         elif item.comp_type == "V":
             lines.append(f"{item.name} {n2} {n1} {format_value(item.value)}")
+        elif item.comp_type in SENSORS:
+            name = item.name if item.name.upper().startswith('R') else f'R{item.name}'
+            if active(item.sensor_drive):
+                warnings.append(f'{item.name}: SPICE export uses initial resistance only')
+            ohms = resistance(item.comp_type, item.value, item.sensor_params)
+            lines.append(f'* {item.comp_type} {item.value:g} {SENSORS[item.comp_type].unit}')
+            lines.append(f'{name} {n1} {n2} {format_value(ohms)}')
         elif item.comp_type in NTC_MODELS:
             name = item.name if item.name.upper().startswith("R") else f"R{item.name}"
-            resistance = ntc_resistance(item.comp_type, item.value)
+            ohms = ntc_resistance(item.comp_type, item.value)
             lines.append(f"* {item.comp_type}: equivalent resistance at the configured temperature")
-            lines.append(f"{name} {n1} {n2} {format_value(resistance)}")
+            lines.append(f"{name} {n1} {n2} {format_value(ohms)}")
         else:
             lines.append(f"{item.name} {n1} {n2} {format_value(item.value)}")
     if diode_models or transistor_models:

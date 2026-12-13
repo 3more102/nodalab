@@ -8,7 +8,9 @@ NODALAB es una aplicación **EDA (automatización del diseño electrónico)** de
 
 El editor integra un multímetro, un osciloscopio de dos canales y un generador de funciones. NODALAB usa Python y PyQt6 para la interfaz y Rust para la simulación analógica, digital y mixta.
 
-![Captura principal](img/screenshot-main.png)
+![Vista giratoria del anillo de 16 LED en NODALAB](img/ring.gif)
+
+**Visor 3D** · Esta placa cuadrada de 84 mm de lado lleva 16 LED, 16 resistencias axiales y una bornera de dos polos. Las 33 huellas tienen modelos STEP importados. El visor muestra la geometría del montaje. El brillo de los LED se simula en el esquemático.
 
 ---
 
@@ -31,7 +33,7 @@ Las 14 capas de materiales incluyen Si, Ge, SiGe, GaAs, GaN, SiC, InP, dieléctr
 
 ### Componentes disponibles desde el editor
 
-La versión 0.1.5 incluye 89 preajustes analógicos. Busca por referencia, voltaje o huella dentro de una categoría. Prueba con `Zener 15 DO-41` para elegir el 1N4744A. Al pasar el cursor por un resultado verás sus encapsulados. Consulta los [modelos y patillajes](component-library.md).
+La versión 0.1.7 incorpora una resistencia sensible a la fuerza, un PTC de conmutación y un shunt de corriente. Busca por referencia, voltaje o huella dentro de una categoría. Prueba con `Zener 15 DO-41` para elegir el 1N4744A. Al pasar el cursor por un resultado verás sus encapsulados. Consulta los [modelos y patillajes](component-library.md).
 
 | Categoría | Componentes |
 |---|---|
@@ -39,13 +41,17 @@ La versión 0.1.5 incluye 89 preajustes analógicos. Busca por referencia, volta
 | Fuentes | Voltaje DC, Voltaje AC, Corriente, Generador de funciones |
 | Semiconductores | Diodo, LED (Vf por color), BJT NPN/PNP, MOSFET N/P, Op-Amp ideal, TL082 dual |
 | Referencias | 1N4001–1N4007, 34 Zener de 3,3 a 75 V, grupos de ganancia BC846–848 y BC856–858, reguladores 78xx y 7912 |
-| Sensores | PT100, PT1000, NTC, LM35, TMP36, TMP37 |
+| Sensores | LDR, NTC, PTC lineal, galga extensométrica, PT100, PT1000, LM35, TMP36, TMP37 |
 | Conversores | Transformadores ideales y con toma central, puente rectificador |
 | Digital | AND, OR, NOT, NAND, NOR, XOR, DFF, JKFF, TFF, SRFF, contador binario, MUX 2:1, NE555, estado lógico y reloj |
 | Señal mixta | Puentes CMOS internos automáticos; ADC/DAC no son componentes del canvas |
 
 La API del motor expone además XNOR, buffers, registros, memorias y clases de
 puentes A/D. No todos están conectados al editor de esquemáticos.
+
+### Sensores dinámicos
+
+Abre [iluminación cíclica](../examples/light-cycle.csin) o el [PTC con autocalentamiento](../examples/thermal-ptc.csin) e inicia la simulación. Haz doble clic en R2 para cambiar el estímulo, el retardo, el objetivo o la constante de tiempo. El panel en vivo muestra el estado del sensor, la resistencia y la potencia disipada. El NTC configurable, los dos PTC y el shunt admiten autocalentamiento. Los análisis DC y AC y la exportación SPICE básica usan la resistencia inicial. Compara el resultado con el [divisor estático](../examples/light-divider.csin).
 
 ### Instrumentos virtuales
 
@@ -55,7 +61,7 @@ puentes A/D. No todos están conectados al editor de esquemáticos.
 
 ### Diseño PCB
 
-Transfiere un esquema `.csin` a una placa `.kpcb`. Asigna huellas, traza pistas, pares diferenciales y vías, comprueba separaciones y redes pendientes y exporta la lista de materiales. La biblioteca incluye 63 definiciones de huellas. Las resistencias, los condensadores y las bobinas incorporan opciones 0402, 0603, 1206, 1210 y 1812. Antes de fabricar, verifica las dimensiones y la numeración de los pads con la ficha del componente exacto.
+Transfiere un esquema `.csin` a una placa `.kpcb`. Asigna huellas, traza pistas, pares diferenciales y vías, comprueba separaciones y redes pendientes y exporta la lista de materiales. La biblioteca incluye 65 definiciones de huellas. Las resistencias, los condensadores y las bobinas incorporan opciones 0402, 0603, 1206, 1210 y 1812. Antes de fabricar, verifica las dimensiones y la numeración de los pads con la ficha del componente exacto.
 
 ### Herramientas auxiliares
 
@@ -167,19 +173,21 @@ comprobar una versión nueva.
 | Digital | Compuertas lógicas, contador binario, MUX con reloj, 555 astable |
 | Editor e instrumentos | Multímetro DC, hojas con Net Labels, subcircuito reutilizable |
 
-| Simulación LED DC | Punto de operación BJT |
-| --- | --- |
-| ![Simulación LED DC](img/examples/led-dc-simulation.png) | ![Punto de operación BJT](img/examples/bjt-bias-dc.png) |
+### De la luz incidente a la lectura del multímetro
 
-| Lógica digital | Diagrama de Bode pasa bajos |
-| --- | --- |
-| ![Simulación lógica digital](img/examples/digital-logic-simulation.png) | ![Bode pasa bajos](img/examples/bode-low-pass.png) |
+![Divisor de 5 V con fotoresistencia, cuatro sondas y multímetro](img/light-lab.png)
 
-### Corrección del factor de potencia
+Abre el [divisor de luz](../examples/light-divider.csin), inicia la simulación y selecciona **R2**. Mueve el deslizador del **10 % al 100 %**. En este ejemplo, el 100 % equivale a 100 lx. Al pasar de 10 a 100 lx, el multímetro baja de unos 2,50 V a 0,83 V. Puedes definir tu propia escala o escribir los lux directamente. Una LDR nueva usa 1000 lx como referencia del 100 %.
 
-<p align="center">
-  <img src="img/examples/power-factor.png" width="820" alt="Corrección del factor de potencia">
-</p>
+Selecciona un sensor de temperatura, un sensor de fuerza o una galga para introducir °C, N o µε. Con el autocalentamiento activo, ajustas la temperatura ambiente y el modelo calcula cuánto se calienta el componente por la potencia disipada. Al mover el control tomas el mando de un perfil programado. Desmarca **Control manual** para reanudarlo. Los valores introducidos son condiciones de simulación. Para conocer la luz o la temperatura de un entorno real necesitas medirlas.
+
+Haz clic derecho en el componente y elige **Sondas → Voltaje** o **Corriente entrante al pin**. El voltaje se refiere a tierra. La corriente es positiva cuando entra al pin seleccionado y está disponible en ramas compatibles, entre ellas resistencias y fuentes. Repite la acción para retirar una sonda. El proyecto guarda las ubicaciones y recalcula las lecturas al simular.
+
+### ¿Qué deja pasar un filtro RC?
+
+![Osciloscopio con la onda cuadrada y el voltaje del condensador](img/rc-transient.png)
+
+Una onda cuadrada de 400 Hz (±1,5 V) alimenta una resistencia de 1 kΩ en serie con un condensador de 470 nF. Compara los flancos de la entrada amarilla con el voltaje del condensador en celeste a 1 ms por división. La constante de tiempo es de 470 µs.
 
 ### Ejemplo mínimo (motor Rust desde la API de Python)
 
@@ -252,7 +260,6 @@ Consulta el [registro de cambios](../CHANGELOG.md) para ver las modificaciones d
 - [x] Undo de cambios mediante snapshots.
 - [x] Redo, duplicado, alineación/distribución, snap y codos manuales en cables.
 - [ ] Migración opcional de snapshots a `QUndoStack`.
-- [ ] Sondas persistentes en el esquemático.
 
 Para guardar un bloque reutilizable, selecciona sus componentes y pulsa
 **＋ Crear Subckt**. Las redes compartidas con el resto de la hoja se convierten

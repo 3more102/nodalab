@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QGraphicsItem
 from PyQt6.QtGui import QPainter, QTransform
 from PyQt6.QtCore import QPointF, QRectF
 
+from nodalab.resistive_sensors import SENSORS, dynamics
 from nodalab.analog_parts import ANALOG_PARTS, OP_AMPS, TRANSFORMERS, symbol_type
 from nodalab.ui.style import GRID_SIZE, COMP_W, COMP_H, PIN_RADIUS, format_si_value
 from nodalab.ui.component_metadata import KEYPAD_BUTTON_LABELS
@@ -80,7 +81,14 @@ class ComponentItem(QGraphicsItem):
         self.external_firmware_path: str = ''
         self.external_firmware_image = None
         self.external_firmware_runner = None
+        self.probes = []
+        self.probe_values = {}
+        if comp_type == 'LDR':
+            self.light_full_scale = max(1000., value)
         self.value = value
+        if comp_type in SENSORS:
+            self.sensor_params = SENSORS[comp_type].settings()
+            self.sensor_drive = dynamics(comp_type)
         self.unit = unit
         self.node1 = node1
         self.node2 = node2

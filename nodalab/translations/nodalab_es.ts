@@ -570,6 +570,10 @@ Entrada: {input}</translation>
 </context>
 <context>
     <name>CircuitScene</name>
+    <message><source>Probes</source><translation>Sondas</translation></message>
+    <message><source>Voltage</source><translation>Voltaje</translation></message>
+    <message><source>Current into pin</source><translation>Corriente entrante al pin</translation></message>
+
     <message>
         <location filename="../ui/scene.py" line="403"/>
         <source>Component {type} placed at ({x:.0f}, {y:.0f})</source>
@@ -669,6 +673,38 @@ Entrada: {input}</translation>
 </context>
 <context>
     <name>ComponentDialog</name>
+    <message><source>Cold resistance (Ω)</source><translation>Resistencia en frío (Ω)</translation></message>
+    <message><source>Hot resistance (Ω)</source><translation>Resistencia en caliente (Ω)</translation></message>
+    <message><source>Transition center (°C)</source><translation>Centro de transición (°C)</translation></message>
+    <message><source>Transition width (°C)</source><translation>Ancho de transición (°C)</translation></message>
+    <message><source>Initial resistance</source><translation>Resistencia inicial</translation></message>
+    <message><source>Resistance at 1 N (Ω)</source><translation>Resistencia a 1 N (Ω)</translation></message>
+    <message><source>Force (N)</source><translation>Fuerza (N)</translation></message>
+    <message><source>Force exponent</source><translation>Exponente de fuerza</translation></message>
+    <message><source>Unloaded resistance (Ω)</source><translation>Resistencia sin carga (Ω)</translation></message>
+    <message><source>Resistance at 25 °C (mΩ)</source><translation>Resistencia a 25 °C (mΩ)</translation></message>
+    <message><source>Constant</source><translation>Constante</translation></message>
+    <message><source>Step</source><translation>Escalón</translation></message>
+    <message><source>Ramp</source><translation>Rampa</translation></message>
+    <message><source>Sinusoidal</source><translation>Senoidal</translation></message>
+    <message><source>Transient stimulus</source><translation>Estímulo transitorio</translation></message>
+    <message><source>Target</source><translation>Objetivo</translation></message>
+    <message><source>Self-heating</source><translation>Autocalentamiento</translation></message>
+    <message><source>First-order response</source><translation>Respuesta de primer orden</translation></message>
+    <message><source>Delay (s)</source><translation>Retardo (s)</translation></message>
+    <message><source>Ramp time / period (s)</source><translation>Duración de rampa o período (s)</translation></message>
+    <message><source>Time constant (s)</source><translation>Constante de tiempo (s)</translation></message>
+    <message><source>Thermal resistance (K/W)</source><translation>Resistencia térmica (K/W)</translation></message>
+    <message><source>Illuminance (lx)</source><translation>Iluminancia (lx)</translation></message>
+    <message><source>Strain (µε)</source><translation>Deformación (µε)</translation></message>
+    <message><source>Equivalent resistance</source><translation>Resistencia equivalente</translation></message>
+    <message><source>Resistance at 10 lx (Ω)</source><translation>Resistencia a 10 lx (Ω)</translation></message>
+    <message><source>Light exponent (γ)</source><translation>Exponente de luz (γ)</translation></message>
+    <message><source>Dark resistance (Ω)</source><translation>Resistencia en oscuridad (Ω)</translation></message>
+    <message><source>Resistance at 25 °C (Ω)</source><translation>Resistencia a 25 °C (Ω)</translation></message>
+    <message><source>Thermal coefficient (ppm/K)</source><translation>Coeficiente térmico (ppm/K)</translation></message>
+    <message><source>Unstrained resistance (Ω)</source><translation>Resistencia sin deformación (Ω)</translation></message>
+    <message><source>Gauge factor</source><translation>Factor de galga</translation></message>
     <message><source>Primary (V RMS)</source><translation>Primario (V RMS)</translation></message>
     <message><source>Secondary, end to end (V RMS)</source><translation>Secundario entre extremos (V RMS)</translation></message>
     <message><source>Each half (V RMS)</source><translation>Cada mitad (V RMS)</translation></message>
@@ -1390,9 +1426,21 @@ compuerta.</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message><source>Switching PTC</source><translation>PTC de conmutación</translation></message>
+    <message><source>Force-sensitive resistor</source><translation>Resistencia sensible a la fuerza</translation></message>
+    <message><source>Current shunt</source><translation>Shunt de corriente</translation></message>
+    <message><source>Force (N)</source><translation>Fuerza (N)</translation></message>
+    <message><source>Outside calibration range</source><translation>Fuera del rango de calibración</translation></message>
+    <message><source>Illuminance (lx)</source><translation>Iluminancia (lx)</translation></message>
+    <message><source>Strain (µε)</source><translation>Deformación (µε)</translation></message>
+    <message><source>Equivalent resistance</source><translation>Resistencia equivalente</translation></message>
+    <message><source>Photoresistor</source><translation>Fotorresistencia</translation></message>
+    <message><source>NTC thermistor</source><translation>Termistor NTC</translation></message>
+    <message><source>Linear PTC</source><translation>PTC lineal</translation></message>
+    <message><source>Strain gauge</source><translation>Galga extensométrica</translation></message>
     <message><source>NODALAB — Circuit Simulator
-Version 0.1.5</source><translation>NODALAB — Simulador de circuitos
-Versión 0.1.5</translation></message>
+Version 0.1.8</source><translation>NODALAB — Simulador de circuitos
+Versión 0.1.8</translation></message>
     <message>
         <source>SPICE model</source>
         <translation>Modelo SPICE</translation>
@@ -5334,5 +5382,14 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Gate</source><translation>Compuerta</translation></message>
     <message><source>Drain</source><translation>Drenador</translation></message>
     <message><source>Body</source><translation>Cuerpo</translation></message>
+</context>
+<context>
+    <name>SensorControl</name>
+    <message><source>Manual override</source><translation>Control manual</translation></message>
+    <message><source>Light</source><translation>Luz</translation></message>
+    <message><source>Force</source><translation>Fuerza</translation></message>
+    <message><source>Strain</source><translation>Deformación</translation></message>
+    <message><source>Ambient</source><translation>Ambiente</translation></message>
+    <message><source>Temperature</source><translation>Temperatura</translation></message>
 </context>
 </TS>

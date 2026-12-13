@@ -251,17 +251,15 @@ class ComponentPickerDialog(QDialog):
                 border-bottom: 1px solid {border};
             }}
             QListWidget::item:selected {{
-                background: {accent};
-                color: white;
+                background: {panel}; color: {text}; border-left: 3px solid {text};
             }}
             QPushButton {{
-                background: {accent};
-                color: white;
+                background: {panel}; color: {text}; border: 1px solid {border};
                 border-radius: 4px;
                 padding: 6px 16px;
             }}
             QPushButton:hover {{
-                background: {hover};
+                border-color: {text};
             }}
         """)
 

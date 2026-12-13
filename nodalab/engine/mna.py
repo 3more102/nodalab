@@ -34,6 +34,7 @@ from .native_sparse import (
     factor_complex_sparse, factor_real_dense, solve_real_dense, solve_real_sparse,
 )
 from .native_transient import run_transient
+from .sensor_history import SensorHistory
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -688,6 +689,11 @@ class MNASolver:
             node_map, branch_map, size = self._build_maps(components)
             n_nodes = len(node_map)
 
+            driven = [c for c in components if getattr(c, 'drive', None) is not None]
+            if driven:
+                dt_max = min(dt_max, *(c.drive.max_step() for c in driven))
+                dt_min = min(dt_min, dt_max)
+                dt = min(dt, dt_max)
             memory_components = [
                 c for c in components if isinstance(c, (Capacitor, Inductor))
             ]
@@ -737,6 +743,7 @@ class MNASolver:
                 history = np.asarray(samples)
                 return {
                     'time': np.array(times_list),
+                    'sensors': sensors.traces() if sensors else {},
                     'voltages': {node: history[:, idx].copy() for node, idx in node_map.items()},
                     'branch_currents': {name: history[:, idx].copy() for name, idx in branch_map.items()},
                 }
@@ -746,14 +753,19 @@ class MNASolver:
             netlist = prepare_netlist(components, node_map, branch_map, size,
                                       TRAP, cap_states, ind_states, initial_solution=x)
 
+            sensors = SensorHistory(driven, netlist, node_map, x, t_start,
+                                    (initial_state or {}).get('sensor_states', {})) if driven else None
+
             # Fixed-step linear circuits reuse a factor until dt changes.
             factor = None
             factor_dt = None
-            cache_lu = not has_nonlinear and not adaptive
+            cache_lu = not has_nonlinear and not adaptive and not driven
 
             def solve_step(t, step_dt, solution, integration):
                 nonlocal factor, factor_dt
                 mode = BE if integration == 'backward_euler' else TRAP
+                if sensors:
+                    sensors.prepare(t, step_dt)
                 matrix, rhs = netlist.assemble(mode, t, step_dt, solution)
                 _apply_gmin(matrix, node_map)
                 try:
@@ -769,6 +781,8 @@ class MNASolver:
 
             def accept(t_new, step_dt, solution):
                 netlist.accept(solution, step_dt)
+                if sensors:
+                    sensors.accept(solution)
                 dt_list.append(step_dt)
                 times_list.append(t_new)
                 samples.append(solution.copy())
@@ -799,6 +813,8 @@ class MNASolver:
                 'cap_states': dict(cap_states),
                 'ind_states': dict(ind_states),
             }
+            if sensors:
+                final_state['sensor_states'] = sensors.snapshot()
             if pending is not None:
                 final_state['pending_transient'] = pending
 
@@ -846,7 +862,10 @@ class MNASolver:
         from .components import VoltageSource as _VS
         dc_comps = []
         for c in components:
-            if isinstance(c, VoltageSourceAC):
+            if getattr(c, 'drive', None) is not None:
+                ohms = c.drive.ohms(c.drive.stimulus(t_start))
+                dc_comps.append(Resistor_cls(c.name, c.n1, c.n2, ohms))
+            elif isinstance(c, VoltageSourceAC):
                 v_t = c.waveform_at(t_start)
                 vs = _VS(c.name, c.n_pos, c.n_neg, v_t)
                 dc_comps.append(vs)

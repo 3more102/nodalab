@@ -24,6 +24,7 @@ from PyQt6.QtPrintSupport import (
 )
 
 from nodalab.ui.canvas_view import CanvasView
+from nodalab.resistive_sensors import SENSORS, resistance
 from nodalab.analog_parts import TEMPERATURE_RANGES
 from nodalab.circuit_analyzer import (
     DEFAULT_STANDARD,
@@ -683,6 +684,8 @@ class MainWindow(MainWindowUI, QMainWindow):
     def _on_sheet_changed(self, index: int):
         if 0 <= index < len(self._sheets):
             self._configure_external_runtimes()
+            if hasattr(self, 'sensor_control'):
+                self.sensor_control.select(None)
             self._update_tab_mode()
             if self._is_silicon_tab():
                 self.statusBar().showMessage(self.tr('Microelectronics'))
@@ -790,7 +793,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         QMessageBox.about(
             self,
             self.tr("About NODALAB"),
-            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.5"),
+            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.8"),
         )
 
     def _undo_active_sheet(self):
@@ -1324,6 +1327,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         if self._selected_pot is None:
             return
         self._selected_pot.pot_wiper = value / 1000.0
+        self._on_instrument_changed(self._selected_pot)
         self._selected_pot.update()           # repinta el componente con la flecha movida
         self._update_pot_label()
         # Si la simulación continua está corriendo, el siguiente tick
@@ -1391,6 +1395,7 @@ class MainWindow(MainWindowUI, QMainWindow):
     def _on_component_selected(self, item):
         self.prop_table.setRowCount(0)
         self._selected_component = item
+        self.sensor_control.select(item)
         self._clear_external_component_panel()
         controller = (self._create_external_component_controller(item)
                       if item is not None else None)
@@ -1437,7 +1442,12 @@ class MainWindow(MainWindowUI, QMainWindow):
             (self.tr("Type"), item.comp_type),
             (self.tr("Name"), item.name),
         ]
-        if item.comp_type in TEMPERATURE_RANGES:
+        if item.comp_type in SENSORS:
+            sensor = SENSORS[item.comp_type]
+            rows.append((self.tr(sensor.stimulus.label), f'{item.value:g}'))
+            ohms = resistance(item.comp_type, item.value, item.sensor_params)
+            rows.append((self.tr('Equivalent resistance'), f'{ohms:.9g} Ω'))
+        elif item.comp_type in TEMPERATURE_RANGES:
             rows.append((self.tr("Temperature (°C)"), f"{item.value:g} °C"))
         elif item.comp_type not in no_value_types and not item.is_external_component():
             rows.append((self.tr("Value"), f"{item.value} {item.unit}"))
@@ -2038,7 +2048,7 @@ class MainWindow(MainWindowUI, QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("NODALAB")
-    app.setApplicationVersion("0.1.5")
+    app.setApplicationVersion("0.1.8")
     # Use the app bundle icon in the macOS Dock.
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         app.setWindowIcon(QIcon(str(ASSETS / "nodalab.png")))

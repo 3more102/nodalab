@@ -11,6 +11,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtCore import Qt, QPointF, QRectF
 
+from nodalab.resistive_sensors import SENSORS
 from nodalab.analog_parts import (
     ANALOG_PARTS, CAPACITOR_TYPES, DIODE_MODELS, NTC_MODELS, TEMPERATURE_RANGES,
     TRANSFORMERS,
@@ -97,9 +98,7 @@ class ComponentPainter:
             print_font = QFont(_qfont('Menlo', 8))
             print_font.setPixelSize(8)
             painter.setFont(print_font)
-        body_color  = QColor('#ffffff' if monochrome else
-                             COLORS['comp_body'] if printing else
-                             COLORS['comp_sel'] if selected else COLORS['comp_body'])
+        body_color = QColor('#ffffff' if monochrome else COLORS['comp_body'])
         line_color  = QColor('#000000' if monochrome else
                              COLORS['component'] if printing else
                              COLORS['comp_sel'] if selected else COLORS['component'])
@@ -284,7 +283,12 @@ class ComponentPainter:
         painter.setPen(pen_body)
         painter.setBrush(QBrush(body_color))
         painter.drawRect(QRectF(-hw, -hh, COMP_W, COMP_H))
-        if self.comp_type in NTC_MODELS:
+        if self.comp_type == 'LDR':
+            for x in (-12, 4):
+                painter.drawLine(QPointF(x - 7, -hh - 7), QPointF(x, -hh + 3))
+                painter.drawPolyline(QPolygonF([QPointF(x - 5, -hh + 1), QPointF(x, -hh + 3),
+                                                QPointF(x, -hh - 2)]))
+        if self.comp_type in NTC_MODELS or self.comp_type in ('NTC', 'PTC', 'PTC_SWITCH'):
             painter.drawPolyline(QPolygonF([QPointF(-22, hh + 5), QPointF(-14, hh + 5),
                                             QPointF(15, -hh - 5)]))
             return
@@ -1818,7 +1822,7 @@ class ComponentPainter:
         sel = self.isSelected()
         body = QColor(self.ic_body_color) if self.ic_body_color else None
         if body is None or not body.isValid():
-            body = QColor(COLORS['comp_sel'] if sel else COLORS['comp_body'])
+            body = QColor(COLORS['comp_body'])
         edge = QColor(COLORS['comp_sel'] if sel else COLORS['component'])
         txt = QColor(self.ic_text_color) if self.ic_text_color else None
         if txt is None or not txt.isValid():
@@ -2020,7 +2024,10 @@ class ComponentPainter:
             return
         if (self.comp_type in ANALOG_PARTS or self.value != 0) and self.comp_type not in (
                 'COUNTER', 'SPST', 'SPDT', 'SPDT3', 'DPDT', 'RELAY'):
-            if self.comp_type in NTC_MODELS:
+            if self.comp_type in SENSORS:
+                label = {'STRAIN': 'SG', 'PTC_SWITCH': 'PTC-S'}.get(self.comp_type, self.comp_type)
+                val_str = f'{label} · {self.value:g} {self.unit}'
+            elif self.comp_type in NTC_MODELS:
                 nominal, _ = NTC_MODELS[self.comp_type]
                 val_str = f'NTC {nominal / 1000:g}k · {self.value:g} °C'
             elif self.comp_type in TEMPERATURE_RANGES:
@@ -2036,7 +2043,7 @@ class ComponentPainter:
             painter.drawText(val_rect, Qt.AlignmentFlag.AlignCenter, val_str)
 
         # Resultado de simulación
-        if self.result_voltage is not None:
+        if self.result_voltage is not None and not self.probes:
             res_str = f"{self.result_voltage:.3f}V"
             result_y = 54 if self.comp_type == 'LAMP' else COMP_H//2 + 16
             res_rect = QRectF(-COMP_W//2, result_y, COMP_W, 16)

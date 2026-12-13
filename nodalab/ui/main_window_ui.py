@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtGui import QAction, QFont, QKeySequence
 from PyQt6.QtCore import QSettings, QSize, Qt
 
+from nodalab.resistive_sensors import SENSORS
 from nodalab.analog_parts import (
     ANALOG_PARTS, DIODE_MODELS, FIXED_REGULATORS, NTC_MODELS, OP_AMPS,
     RTD_RESISTANCES, VOLTAGE_SENSORS,
@@ -158,6 +159,9 @@ class MainWindowUI(WorkspaceNavigation):
 
         # ── Slider de potenciómetro (visible sólo cuando hay un POT seleccionado) ──
         from PyQt6.QtWidgets import QSlider
+        from .sensor_control import SensorControl
+        self.sensor_control = SensorControl(self)
+        layout.addWidget(self.sensor_control)
         self.pot_panel = QWidget()
         pot_layout = QVBoxLayout(self.pot_panel)
         pot_layout.setContentsMargins(0, 4, 0, 4)
@@ -482,6 +486,8 @@ class MainWindowUI(WorkspaceNavigation):
                   for part_id, part in ANALOG_PARTS.items() if part.reference == 'Q'),
             ]),
             (self.tr("Sensors"), [
+                *((kind, f'{kind} · {self.tr(sensor.name)}', '━[R]━')
+                  for kind, sensor in SENSORS.items()),
                 *((part_id, part_id, '━┤RTD├━') for part_id in RTD_RESISTANCES),
                 *((part_id, part_id, '━┤NTC├━') for part_id in NTC_MODELS),
                 *((part_id, part_id, '━[°C]━') for part_id in VOLTAGE_SENSORS),
@@ -961,7 +967,7 @@ class MainWindowUI(WorkspaceNavigation):
                 padding: 0 7px;
             }}
             QPushButton:hover, QToolBar#pcb_toolbar QToolButton:hover {{ background: {COLORS['toolbar']}; }}
-            QPushButton:checked, QToolBar#pcb_toolbar QToolButton:checked {{ background: {COLORS['comp_sel']}; color: white; }}
+            QPushButton:checked, QToolBar#pcb_toolbar QToolButton:checked {{ background: {COLORS['panel']}; color: {COLORS['text']}; border-color: {COLORS['text_dim']}; }}
             QToolBar::separator {{ width: 1px; margin: 5px 5px; background: {COLORS['panel_brd']}; }}
             QToolBar#component_toolbar QPushButton, QToolBar#pcb_toolbar QToolButton, QToolBar#mask_bar QToolButton {{
                 background: transparent; color: {COLORS['text']}; border: 1px solid transparent;
@@ -972,9 +978,9 @@ class MainWindowUI(WorkspaceNavigation):
             QToolBar#mask_bar QToolButton:hover {{ background: {COLORS['comp_body']}; border-color: {COLORS['panel_brd']}; }}
             QToolBar#component_toolbar QPushButton:checked, QToolBar#pcb_toolbar QToolButton:checked,
             QToolBar#mask_bar QToolButton:checked, QToolBar#component_toolbar QPushButton#run {{
-                background: {COLORS['comp_sel']}; color: white;
+                background: {COLORS['panel']}; color: {COLORS['text']}; border-color: {COLORS['text_dim']};
             }}
-            QToolBar#component_toolbar QPushButton#run:checked {{ background: #b23940; }}
+            QToolBar#component_toolbar QPushButton#run:checked {{ border-bottom: 2px solid {COLORS['text']}; }}
             QToolBar#mask_bar {{ background: {COLORS['panel']}; padding: 3px 7px; }}
             QToolBar QLabel, QToolBar QWidget {{ background-color: transparent; }}
             QToolBar QLabel {{ padding: 0 4px; color: {COLORS['text_dim']}; }}

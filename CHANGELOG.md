@@ -1,6 +1,22 @@
 # Registro de cambios
 
-## 0.1.5 · Sin publicar
+## 0.1.8 · Sin publicar
+
+- **Esquemático.** Sondas persistentes de voltaje y corriente por pin con lecturas calculadas durante la simulación.
+- **Sensores.** Control manual de luz, temperatura, fuerza y deformación. La escala de luz es configurable en lux y los perfiles se pueden reanudar.
+- **Interfaz.** Tema Lavanda Índigo, botones de fondo neutro y nuevas demostraciones en inglés y español.
+- **Pruebas.** La prueba de generación de archivos para LVS puede ejecutarse sin KLayout instalado.
+
+## 0.1.7
+
+- **Transitorios.** Estímulo constante, escalón, rampa y senoide con retardo y respuesta de primer orden. El panel en vivo muestra estado, resistencia y potencia.
+- **Biblioteca.** FSR, PTC de conmutación y shunt. El NTC configurable, los PTC y el shunt incluyen un modelo térmico de primer orden. [Ejemplos](examples/README.md).
+
+## 0.1.6
+
+- **Sensores resistivos.** LDR, NTC configurable, PTC lineal y galga extensométrica con vista previa de resistencia, calibración por componente, huellas PCB y exportación SPICE equivalente. [Divisor de luz](examples/light-divider.csin).
+
+## 0.1.5
 
 - **Microelectrónica.** Capas de 14 materiales, dimensiones en nanómetros, ampliación a la cuadrícula y reutilización de la geometría calculada al editar celdas.
 - **Catálogo.** 56 referencias analógicas adicionales, búsqueda por modelo, voltaje o huella y 15 huellas SMD para pasivos.

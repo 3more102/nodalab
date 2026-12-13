@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from math import exp
 
+from nodalab.resistive_sensors import SENSORS
+
 
 @dataclass(frozen=True)
 class AnalogPart:
@@ -90,6 +92,8 @@ SOT23_BJTS = {
     if group != 'C' or family not in (846, 856)
 }
 ANALOG_PARTS = {
+    **{kind: AnalogPart('R', 'R', sensor.stimulus.default, sensor.unit)
+       for kind, sensor in SENSORS.items()},
     **{kind: AnalogPart('REGULATOR', 'U', spec[0], 'V')
        for kind, spec in FIXED_REGULATORS.items()},
     'C_ELECTROLYTIC': AnalogPart('C_ELECTROLYTIC', 'C', 2200e-6, 'F'),

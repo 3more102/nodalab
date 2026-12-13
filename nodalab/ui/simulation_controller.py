@@ -14,12 +14,13 @@ from PyQt6.QtCore import QObject, QThread, QTimer, Qt, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QTextCursor
 from PyQt6.QtWidgets import QApplication
 
+from nodalab.resistive_sensors import active
 from nodalab.analog_parts import CAPACITOR_TYPES, TRANSFORMERS
 from nodalab.engine import (
     Resistor, VoltageSource, VoltageSourceAC, CurrentSource, MNASolver,
 )
 from nodalab.circuit_analyzer import CircuitAnalyzer, DEFAULT_STANDARD
-from nodalab.ui import board_power
+from nodalab.ui import board_power, probes
 from nodalab.ui.digital_circuit import DigitalTick, digital_device, digital_net
 from nodalab.ui.items.component_item import ComponentItem
 from nodalab.ui.scene import build_engine_components_for_item, expand_subcircuits
@@ -317,7 +318,8 @@ class SimulationController:
         flags = analyzer.analyze(all_comps, pin_node)
         external_run = any(getattr(item, 'external_firmware_path', '')
                            for item in self._external_firmware_items())
-        if external_run and (flags.has_ac or oscillator_seed or flags.has_bridges
+        driven = any(active(c.sensor_drive) for c in all_comps if hasattr(c, 'sensor_drive'))
+        if external_run and (flags.has_ac or driven or oscillator_seed or flags.has_bridges
                              or flags.implicit_boundary_nodes):
             self.results_text.setPlainText(self.tr(
                 "Microcontroller firmware currently supports steady-state GPIO circuits. "
@@ -345,7 +347,7 @@ class SimulationController:
         if (flags.has_bridges or bool(flags.implicit_boundary_nodes)) and not digital_indicator_circuit:
             self.run_btn.setChecked(False)
             self._run_simulation_auto(flags, pin_node)
-        elif flags.has_ac or oscillator_seed:
+        elif flags.has_ac or oscillator_seed or driven:
             self._start_live_transient(flags, pin_node, oscillator_seed)
             self._start_external_firmware()
         elif flags.has_dc or flags.has_digital or external_run or board_power.supplies(all_comps, pin_node):
@@ -394,6 +396,9 @@ class SimulationController:
         self.run_btn.setChecked(False)
         for sheet in self._schematic_sheets():
             for item in sheet['scene'].components:
+                if item.probes:
+                    item.probe_values.clear()
+                    item.scene().update()
                 if item.comp_type in ComponentItem.LIGHT_TYPES:
                     item.led_on = False
                     item.update()
@@ -672,7 +677,7 @@ class SimulationController:
         # Para no-lineales (diodos, BJT, MOSFET) ocultamos el botón.
         ac_snapshot = None
         self._live_phasor_summary = ""   # se prepended en cada refresh del panel
-        if not flags.has_nonlinear:
+        if not flags.has_nonlinear and not any(hasattr(c, 'drive') for c in analog_comps):
             ac_snapshot = self.solver.solve_ac_single(analog_comps, freq)
             if ac_snapshot.get('success'):
                 self._last_ac_result = ac_snapshot
@@ -910,6 +915,7 @@ class SimulationController:
             return
         sim_components = self._sim_all_comps or list(self.scene.components)
         pin_node = self._live_pin_node or {}
+        probes.sample(sim_components, pin_node, self._live_components or [], tr, live=True)
         relay_states = {
             c.name: c.active for c in self._live_components or []
             if c.__class__.__name__ == 'Relay'
@@ -1070,6 +1076,10 @@ class SimulationController:
         if getattr(self, '_live_phasor_summary', ''):
             out.append(self._live_phasor_summary)
 
+        for name, sample in tr.get('sensors', {}).items():
+            limit = ' · ' + self.tr('Outside calibration range') if sample['limited'] else ''
+            out.append(f"  {name} · {sample['state'][-1]:.5g} {sample['unit']} · "
+                       f"{sample['ohms'][-1]:.6g} Ω · {sample['watts'][-1]:.4g} W{limit}")
         out.append(self.tr("── Instantaneous voltages ──"))
         for node, v_arr in sorted(v_dict.items()):
             if len(v_arr) > 0:
@@ -1147,6 +1157,7 @@ class SimulationController:
             dc = self.solver.solve_dc(dc_comps)
             out.append(self.tr("── DC Voltages ──"))
             if dc["success"]:
+                probes.sample(sim_components, pin_node, dc_comps, dc)
                 for node, v in sorted(dc["voltages"].items()):
                     out.append(f"  V({node}) = {v:+.4f} V")
                 if dc.get("branch_currents"):
@@ -1557,6 +1568,7 @@ class SimulationController:
 
         result = (board_power.solve(self.solver, components, boards, outputs)
                   if boards else self.solver.solve_dc(components))
+        probes.sample(sim_comps, pin_node, components, result)
         if not result.get('success'):
             for item in boards:
                 item.board_status = 'DC solve failed'

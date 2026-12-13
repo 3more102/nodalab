@@ -2,13 +2,6 @@
   <img src="docs/img/nodalab-banner.png" alt="NODALAB · Schematics, circuit simulation and PCB layout" width="100%">
 </p>
 
-<p align="center">
-  <a href="#downloads"><img src="docs/img/badges/downloads.png" alt="Downloads" height="20"></a>
-  <a href="https://github.com/pabdan2003/nodalab/actions/workflows/ci.yml"><img src="docs/img/badges/ci.png" alt="CI runs in GitHub Actions" height="20"></a>
-  <a href="LICENSE"><img src="docs/img/badges/license.png" alt="MIT License" height="20"></a>
-  <a href="native/"><img src="docs/img/badges/rust.png" alt="Rust simulation engine" height="20"></a>
-</p>
-
 # NODALAB
 
 NODALAB is an open-source **EDA (electronic design automation)** application for drawing schematics, simulating analog, digital, and mixed-signal circuits, laying out PCBs, and editing integrated circuit masks in GDSII.
@@ -22,7 +15,9 @@ NODALAB is an open-source **EDA (electronic design automation)** application for
 
 The schematic editor integrates a multimeter, two-channel oscilloscope, and function generator. NODALAB uses Python and PyQt6 for the interface and Rust for analog, digital, and mixed-signal simulation.
 
-![Main interface](docs/img/screenshot-main.png)
+![Rotating view of the 16-LED ring in NODALAB](docs/img/ring.gif)
+
+**Inside the 3D viewer** · An 84 mm square board with 16 LEDs, 16 axial resistors and a two-pin terminal block. All 33 footprints use imported STEP models. The viewer shows mechanical geometry. LED brightness is simulated in the schematic.
 
 ---
 
@@ -45,7 +40,7 @@ The 14 material layers include Si, Ge, SiGe, GaAs, GaN, SiC, InP, dielectrics an
 
 ### Components available from the editor
 
-Version 0.1.5 includes 89 analog presets. Search within a category by part number, voltage or footprint. Try `Zener 15 DO-41` to select a 1N4744A. Hover over a result to see its packages. See [model assumptions and pinouts](docs/component-library.md).
+Version 0.1.7 adds a force-sensitive resistor, a switching PTC and a current shunt. Search within a category by part number, voltage or footprint. Try `Zener 15 DO-41` to select a 1N4744A. Hover over a result to see its packages. See [model assumptions and pinouts](docs/component-library.md).
 
 | Category | Components |
 |---|---|
@@ -53,7 +48,7 @@ Version 0.1.5 includes 89 analog presets. Search within a category by part numbe
 | Sources | DC voltage, AC voltage, current, function generator |
 | Semiconductors | Diode, LED (color-specific Vf), NPN/PNP BJT, N/P MOSFET, ideal op-amp, dual TL082 |
 | Named parts | 1N4001–1N4007, 34 Zeners from 3.3 to 75 V, BC846–848 and BC856–858 gain groups, 78xx regulators and 7912 |
-| Sensors | PT100, PT1000, NTC, LM35, TMP36, TMP37 |
+| Sensors | LDR, NTC, linear PTC, strain gauge, PT100, PT1000, LM35, TMP36, TMP37 |
 | Converters | Ideal and center-tapped transformers, diode bridge rectifier |
 | Digital | AND, OR, NOT, NAND, NOR, XOR, DFF, JKFF, TFF, SRFF, binary counter, 2:1 MUX, NE555, logic state and clock |
 | Mixed signal | Automatic internal CMOS-level bridges; ADC/DAC are not canvas components |
@@ -61,6 +56,10 @@ Version 0.1.5 includes 89 analog presets. Search within a category by part numbe
 The engine API additionally exposes digital models such as XNOR, buffers,
 registers, memories and standalone A/D bridge classes. They are not all wired
 into the schematic editor.
+
+### Dynamic sensors
+
+Open [cyclic illumination](examples/light-cycle.csin) or the [self-heating PTC](examples/thermal-ptc.csin) and start simulation. Double-click R2 to change the stimulus, delay, target or time constant. The live panel reports the sensor state, resistance and dissipated power. Configurable NTC, linear and switching PTC, and shunt models support self-heating. DC, AC and basic SPICE export use the initial resistance. The [static divider](examples/light-divider.csin) remains available for comparison.
 
 ### Virtual instruments
 
@@ -70,7 +69,7 @@ into the schematic editor.
 
 ### PCB layout
 
-Transfer a `.csin` schematic to a `.kpcb` board. Select footprints, route tracks, differential pairs and vias, check clearances and unconnected nets, then export the BOM. The library includes 63 footprint definitions. Resistors, capacitors and inductors now have 0402, 0603, 1206, 1210 and 1812 options. Verify the land pattern and pin order against the exact part before fabrication.
+Transfer a `.csin` schematic to a `.kpcb` board. Select footprints, route tracks, differential pairs and vias, check clearances and unconnected nets, then export the BOM. The library includes 65 footprint definitions. Resistors, capacitors and inductors now have 0402, 0603, 1206, 1210 and 1812 options. Verify the land pattern and pin order against the exact part before fabrication.
 
 ### Additional tools
 
@@ -180,19 +179,21 @@ that a release still behaves correctly.
 | Digital | Logic gates, binary counter, MUX with clock, 555 astable |
 | Editor and instruments | DC multimeter, sheets with net labels, reusable subcircuit |
 
-| LED DC simulation | BJT DC operating point |
-| --- | --- |
-| ![LED DC simulation](docs/img/examples/led-dc-simulation.png) | ![BJT DC operating point](docs/img/examples/bjt-bias-dc.png) |
+### From incident light to a voltage reading
 
-| Digital logic | Low-pass Bode plot |
-| --- | --- |
-| ![Digital logic simulation](docs/img/examples/digital-logic-simulation.png) | ![Low-pass Bode plot](docs/img/examples/bode-low-pass.png) |
+![A loaded 5 V divider with a photoresistor, four pin probes and a multimeter](docs/img/light-lab.png)
 
-### Power factor correction
+Open [the light divider](examples/light-divider.csin), start simulation and select **R2**. Move the slider from **10% to 100%**. In this example, full scale is 100 lx, so the input changes from 10 to 100 lx. The meter drops from about 2.50 V to 0.83 V. Set your own full scale or enter lux directly. New LDRs default to 1,000 lx at 100%.
 
-<p align="center">
-  <img src="docs/img/examples/power-factor.png" width="820" alt="Power factor correction">
-</p>
+Select a temperature sensor, force sensor or strain gauge to set °C, N or µε. With self-heating enabled, the temperature control sets ambient temperature. The model calculates the temperature rise from electrical power. Moving the control overrides a programmed profile. Clear **Manual override** to resume it. These are simulation inputs. A real reading requires a measurement.
+
+Right-click a component and choose **Probes → Voltage** or **Current into pin**. Voltage is relative to ground. Current is positive into the selected pin and is available for supported branches, including resistors and sources. Repeat the action to remove a probe. The project saves the probe locations and recalculates readings when you run it.
+
+### What gets through an RC filter?
+
+![Two oscilloscope traces showing a square wave and capacitor voltage](docs/img/rc-transient.png)
+
+A 400 Hz square wave (±1.5 V) drives 1 kΩ in series with 470 nF. Compare the yellow input edges with the cyan capacitor voltage at 1 ms per division. The time constant is 470 µs.
 
 ### Minimal example (Rust engine through the Python API)
 
@@ -266,7 +267,6 @@ See the [changelog](CHANGELOG.md) for changes in the working version.
 - [x] Undo changes using snapshots.
 - [x] Redo, duplicate, alignment/distribution, grid snap, and manual wire corners.
 - [ ] Optional migration from snapshots to `QUndoStack`.
-- [ ] Persistent probes on the schematic.
 
 To save a reusable block, select its components and click **＋ Create Subckt**.
 Nets shared with components outside the selection become bidirectional pins.

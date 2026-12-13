@@ -253,7 +253,7 @@ class BodeDialog(QDialog):
                 border: 1px solid {border}; border-radius: 4px;
                 padding: 6px 14px;
             }}
-            QPushButton:hover {{ background: {hover}; color: white; }}
+            QPushButton:hover {{ border-color: {text}; color: {text}; }}
         """)
 
     # ── Población de combos a partir del circuito ────────────────────────

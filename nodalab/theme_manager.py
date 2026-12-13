@@ -156,7 +156,7 @@ THEME_FOREST: Dict[str, str] = {
 
 BUILTIN_THEMES: Dict[str, Dict] = {
     'nodalab': {
-        'name':        'NODALAB',
+        'name':        'Lavanda Índigo',
         'description': 'Lavender highlights on a deep indigo canvas.',
         'colors': {
             'bg': '#211c38', 'grid': '#18152a', 'grid_line': '#443b66',

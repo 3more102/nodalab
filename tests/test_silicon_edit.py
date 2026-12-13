@@ -261,7 +261,9 @@ def test_inverter_mirror_align_and_shortcuts(tmp_path):
         w.close()
 
 
-def test_independent_cmos_reference(tmp_path):
+def test_independent_cmos_reference(tmp_path, monkeypatch):
+    # This checks the generated CDL and GDS files. No external LVS process runs.
+    monkeypatch.setattr('nodalab.engine.native_eda_jobs._tool', lambda name, project, home: name)
     from nodalab.ui.lvs_reference import inverter_reference
     from nodalab.engine.native_eda_jobs import active_project
     w = MainWindow(launch=True)
@@ -277,6 +279,7 @@ def test_independent_cmos_reference(tmp_path):
         data = write_layout(s.original, s.library)
         project, folder = active_project(tmp_path, data, s.current, 'lvs', reference_text=ref)
         assert Path(project['schematic']).read_text() == ref
+        assert Path(project['layout']).read_bytes() == data
     finally:
         w._silicon.history.setClean()
         w.close()

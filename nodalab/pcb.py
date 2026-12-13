@@ -20,6 +20,7 @@ from nodalab.pcb_model import PcbModel
 from nodalab.pcb_stack import StackLayer, default_stack, validate_stack, via_span, microvia_error, laser_stack, shared_laser_interface
 from nodalab.pcb_zones import PcbZone, fill_board_zones
 
+from nodalab.resistive_sensors import SENSORS
 from nodalab.analog_parts import (DIODE_MODELS, NTC_MODELS, RTD_RESISTANCES,
                                   RECTIFIERS, SOT23_BJTS, FIXED_REGULATORS)
 
@@ -1327,6 +1328,8 @@ FOOTPRINT_LIBRARY.update({
     )),
     'SOT-23-3': _sot23('SOT-23-3', 3),
     'SOT-23-5': _sot23('SOT-23-5', 5),
+    'Sensor Wire Pads P2.54mm': _inline('Sensor Wire Pads P2.54mm', 2),
+    'Sensor Radial P5.08mm': _inline('Sensor Radial P5.08mm', 2, pitch=5.08, width=8),
     'RTD Wire Pads P2.54mm': _inline('RTD Wire Pads P2.54mm', 2),
     'NTC Radial P2.54mm': _inline('NTC Radial P2.54mm', 2,
                                  width=4.5, height=3.2, pad_size=1.6, drill=0.8),
@@ -1371,6 +1374,13 @@ _PAD_TO_PIN = {
     'SS14': {'SMA DO-214AC': (2, 1)},
     **{kind: {'DO-41 axial P10.16mm': (1, 2)}
        for kind, model in DIODE_MODELS.items() if model.breakdown},
+    'LDR': {'Sensor Radial P5.08mm': (1, 2), 'Sensor Wire Pads P2.54mm': (1, 2)},
+    'PTC_SWITCH': {'Sensor Radial P5.08mm': (1, 2), 'Sensor Wire Pads P2.54mm': (1, 2)},
+    'FSR': {'Sensor Wire Pads P2.54mm': (1, 2)},
+    'SHUNT': {'R_1206': (1, 2), 'R_1210': (1, 2), 'R_1812': (1, 2)},
+    'STRAIN': {'Sensor Wire Pads P2.54mm': (1, 2)},
+    'NTC': {'NTC Radial P2.54mm': (1, 2), 'Sensor Wire Pads P2.54mm': (1, 2)},
+    'PTC': {'Sensor Wire Pads P2.54mm': (1, 2), 'Sensor Radial P5.08mm': (1, 2)},
     **dict.fromkeys(NTC_MODELS, {'NTC Radial P2.54mm': (1, 2)}),
     **dict.fromkeys(RTD_RESISTANCES, {'RTD Wire Pads P2.54mm': (1, 2)}),
     'LM35': {
@@ -1474,6 +1484,9 @@ IGNORED_COMPONENT_TYPES = {
 def _item_value(item) -> str:
     from nodalab.ui.style import format_si_value
 
+    if item.comp_type in SENSORS:
+        params = SENSORS[item.comp_type].settings(getattr(item, 'sensor_params', None))
+        return item.comp_type + ' ' + ' '.join(f'{k}={v:g}' for k, v in params.items())
     # Is, beta and similar simulation parameters are not BOM values.
     if item.comp_type not in ('R', 'C', 'C_ELECTROLYTIC', 'C_CERAMIC', 'L', 'POT'):
         return item.comp_type

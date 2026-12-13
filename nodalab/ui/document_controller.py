@@ -21,6 +21,7 @@ from PyQt6.QtPrintSupport import (
     QPrinter,
 )
 
+from nodalab.resistive_sensors import SENSORS, dynamics
 from nodalab.analog_parts import TRANSFORMERS
 from nodalab.ui.start import recent_files
 from nodalab.spice import export_netlist, parse_netlist_file, saved_diode_model, saved_transistor_model
@@ -100,6 +101,13 @@ class DocumentController:
                 entry['fgen_waveform'] = item.fgen_waveform
                 entry['fgen_offset']   = item.fgen_offset
                 entry['fgen_duty']     = item.fgen_duty
+            if item.probes:
+                entry['probes'] = list(item.probes)
+            if item.comp_type == 'LDR':
+                entry['light_full_scale'] = item.light_full_scale
+            if item.comp_type in SENSORS:
+                entry['sensor_params'] = item.sensor_params.copy()
+                entry['sensor_drive'] = item.sensor_drive.copy()
             if item.comp_type == 'D' and getattr(item, 'spice_diode_model', None):
                 entry['spice_diode_model'] = item.spice_diode_model.copy()
             if getattr(item, 'spice_transistor_model', None):
@@ -218,6 +226,15 @@ class DocumentController:
                 external_definition=c.get('external_definition'),
                 external_backend=c.get('external_backend', ''),
             )
+            if item.comp_type in SENSORS:
+                sensor = SENSORS[item.comp_type]
+                item.value = sensor.stimulus.bounded(item.value)
+                item.sensor_params = sensor.settings(c.get('sensor_params'))
+                item.sensor_drive = dynamics(item.comp_type, c.get('sensor_drive'))
+                if item.comp_type == 'LDR':
+                    maximum = c.get('light_full_scale', 1000.)
+                    if isinstance(maximum, (int, float)) and .01 <= maximum <= 1e6:
+                        item.light_full_scale = max(item.value, maximum)
             item.external_firmware_path = c.get('external_firmware_path', '')
             item.footprint_name = normalize_footprint_name(
                 c.get('footprint_name', item.footprint_name))
@@ -349,6 +366,10 @@ class DocumentController:
                 if isinstance(saved_keys, list):
                     item.keypad_keys = (list(saved_keys) +
                                         list(item.keypad_keys))[:16]
+
+            if isinstance(c.get('probes'), list):
+                from .probes import options
+                item.probes = [key for key in options(item) if key in c['probes']]
 
         def migrate_pin(point):
             for old, new, tolerance in legacy_pins:

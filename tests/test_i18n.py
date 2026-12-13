@@ -29,7 +29,7 @@ def test_builtin_theme_names_and_dark_selection_color_are_english_and_readable()
 
 def test_nodalab_theme_is_complete_and_available():
     theme = BUILTIN_THEMES['nodalab']
-    assert theme['name'] == 'NODALAB'
+    assert theme['name'] == 'Lavanda Índigo'
     assert not set(BUILTIN_THEMES['dark']['colors']) - set(theme['colors'])
     assert theme['colors']['component'] == '#d9cbff'
 

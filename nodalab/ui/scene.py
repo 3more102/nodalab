@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import QGraphicsScene, QMenu, QDialog
 from PyQt6.QtGui import QPainter, QPen, QBrush, QColor, QFont, QFontMetricsF, QImage
 from PyQt6.QtCore import Qt, QPointF, QRectF, QLineF, pyqtSignal, QByteArray, QTimer
 
+from nodalab.resistive_sensors import SENSORS, SensorDrive, active, dynamics, resistance
 from nodalab.analog_parts import (
     ANALOG_PARTS, CAPACITOR_TYPES, DIODE_MODELS, FIXED_REGULATORS, NTC_MODELS,
     OP_AMPS, RTD_RESISTANCES, TEMPERATURE_RANGES, TRANSFORMERS, VOLTAGE_SENSORS,
@@ -27,6 +28,7 @@ from nodalab.analog_parts import (
 )
 from nodalab.ui.style import COLORS, GRID_SIZE, PIN_RADIUS, _qfont, theme_revision
 from nodalab.ui.items.component_item import ComponentItem
+from nodalab.ui import probes
 from nodalab.ui.dialogs.component_dialog import ComponentDialog
 from nodalab.ui.items.wire_item import WireItem
 
@@ -507,6 +509,8 @@ class CircuitScene(QGraphicsScene):
                     for index, point in enumerate(comp.all_pin_positions_scene(), 1):
                         if nets.get(f'{comp.name}__p{index}') == net:
                             painter.drawEllipse(point, PIN_RADIUS + 4, PIN_RADIUS + 4)
+
+        probes.draw(painter, self.components)
 
     @staticmethod
     def _point_on_segment(point: QPointF, a: QPointF, b: QPointF, tolerance: float = 10.0) -> bool:
@@ -1254,7 +1258,7 @@ class CircuitScene(QGraphicsScene):
         'footprint_name', 'external_definition', 'external_backend',
         'external_firmware_path', 'port_name', 'port_dir', 'subckt_name',
         'ic_label', 'ic_body_color', 'ic_text_color', 'ic_pins',
-        'sheet_label', 'pot_wiper', 'led_color', 'spice_diode_model', 'spice_transistor_model', 'spice_dc_bias',
+        'probes', 'light_full_scale', 'sensor_params', 'sensor_drive', 'sheet_label', 'pot_wiper', 'led_color', 'spice_diode_model', 'spice_transistor_model', 'spice_dc_bias',
         'frequency', 'phase_deg', 'ac_mode',
         'z_real', 'z_imag', 'z_mag', 'z_phase', 'z_mode',
         'xfmr_ratio', 'xfmr_imax', 'bridge_vf', 'relay_activation_voltage',
@@ -1596,6 +1600,15 @@ class CircuitScene(QGraphicsScene):
 
         menu = QMenu()
         act_props    = menu.addAction(self.tr("Properties…"))
+        probe_actions = {}
+        for key in probes.options(comp):
+            if not probe_actions:
+                submenu = menu.addMenu(self.tr('Probes'))
+            label = self.tr('Voltage') if key[0] == 'V' else self.tr('Current into pin')
+            action = submenu.addAction(f'{label} · {comp.name}({key[1:]})')
+            action.setCheckable(True)
+            action.setChecked(key in comp.probes)
+            probe_actions[action] = key
         act_rename_net = None
         if comp.comp_type in ('NET_LABEL_IN', 'NET_LABEL_OUT'):
             act_rename_net = menu.addAction(self.tr("Rename Net Label…"))
@@ -1609,7 +1622,9 @@ class CircuitScene(QGraphicsScene):
         chosen = menu.exec(event.screenPos())
         if chosen is None:
             return
-        if chosen is act_props:
+        if chosen in probe_actions:
+            probes.toggle(comp, probe_actions[chosen])
+        elif chosen is act_props:
             self._edit_component(comp)
         elif chosen is act_rename_net:
             from PyQt6.QtWidgets import QInputDialog
@@ -1947,6 +1962,11 @@ class CircuitScene(QGraphicsScene):
             data = dialog.get_data()
             item.name      = data['name']
             item.value     = data['value']
+            if 'sensor_params' in data:
+                item.sensor_params = data['sensor_params']
+                item.sensor_drive = dynamics(item.comp_type, data['sensor_drive'])
+                if item.comp_type == 'LDR':
+                    item.light_full_scale = max(item.light_full_scale, item.value)
             item.node1     = data['node1']
             item.node2     = data['node2']
             item.node3     = data['node3']
@@ -2020,6 +2040,9 @@ class CircuitScene(QGraphicsScene):
                         neg.extend([False] * (n_in_now - len(neg)))
                     item.dig_input_neg = neg[:n_in_now]
             item.update()
+            if item.comp_type in SENSORS or item.comp_type in TEMPERATURE_RANGES:
+                self.component_selected.emit(item)
+                self.instrument_changed.emit(item)
             if item.comp_type == 'COUNTER':
                 self.update_wires_for_component(item)
 
@@ -2035,6 +2058,9 @@ def _rebuild_item_from_data(c: dict):
                           c.get('node1', ''), c.get('node2', ''),
                           c.get('node3', ''))
     t = c['type']
+    if t in SENSORS:
+        item.sensor_params = SENSORS[t].settings(c.get('sensor_params'))
+        item.sensor_drive = dynamics(t, c.get('sensor_drive'))
     if t in ('VAC', 'FGEN'):
         item.frequency = c.get('frequency', 60.0)
         item.phase_deg = c.get('phase_deg', 0.0)
@@ -2325,13 +2351,19 @@ def build_engine_components_for_item(item, pin_node):
             output, dropout, quiescent = FIXED_REGULATORS[ct]
             return [FixedRegulator(item.name, n1, n2, n3 or f'iso_{item.name}_p3',
                                    output=output, dropout=dropout, quiescent=quiescent)]
+        if ct in SENSORS:
+            ohms = resistance(ct, item.value, item.sensor_params)
+            part = Resistor(item.name, n1, n2, ohms)
+            if active(item.sensor_drive):
+                part.drive = SensorDrive(ct, item.value, item.sensor_params.copy(), item.sensor_drive.copy())
+            return [part]
         if ct in RTD_RESISTANCES:
             cold_limit, hot_limit = TEMPERATURE_RANGES[ct]
             t = max(cold_limit, min(hot_limit, item.value))
             # IEC 60751 nominal Callendar–Van Dusen curve.
             cold = -4.183e-12 * (t - 100) * t**3 if t < 0 else 0.0
-            resistance = RTD_RESISTANCES[ct] * (1 + 3.9083e-3 * t - 5.775e-7 * t**2 + cold)
-            return [Resistor(item.name, n1, n2, resistance)]
+            rtd_ohms = RTD_RESISTANCES[ct] * (1 + 3.9083e-3 * t - 5.775e-7 * t**2 + cold)
+            return [Resistor(item.name, n1, n2, rtd_ohms)]
         if ct in VOLTAGE_SENSORS:
             minimum_supply, offset, slope, cold, hot = VOLTAGE_SENSORS[ct]
             temperature = max(cold, min(hot, item.value))

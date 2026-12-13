@@ -247,11 +247,11 @@ class ResistorCalcDialog(QDialog):
                 selection-background-color:{accent};
             }}
             QPushButton {{
-                background:{accent}; color:white; border:none;
+                background:{field}; color:{text}; border:1px solid {border};
                 border-radius:3px; padding:6px 16px; min-width:90px;
                 font-weight:bold;
             }}
-            QPushButton:hover {{ background:{self._color('comp_sel', '#f5a623')}; }}
+            QPushButton:hover {{ border-color:{text}; }}
         """)
         self._result_bg     = bg
         self._result_border = border
