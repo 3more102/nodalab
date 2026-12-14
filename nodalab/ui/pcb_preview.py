@@ -360,6 +360,9 @@ class PcbPreview(QWidget):
             placement = footprint.transform()
             for stroke in footprint.silkscreen:
                 painter.fillPath(front.map(placement.map(stroke.path())), silk)
+        for image in self.board.silk_images:
+            if image.layer == silk_layer:
+                painter.fillPath(front.map(image.placed_path()), silk)
         for text in self.board.texts:
             if text.layer != silk_layer:
                 continue

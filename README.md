@@ -2,6 +2,14 @@
   <img src="docs/img/nodalab-banner.png" alt="NODALAB · Schematics, circuit simulation and PCB layout" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/pabdan2003/nodalab/releases/latest"><img src="https://img.shields.io/github/v/release/pabdan2003/nodalab" alt="Latest release"></a>
+  <a href="https://github.com/pabdan2003/nodalab/releases"><img src="https://img.shields.io/github/downloads/pabdan2003/nodalab/total" alt="Total downloads"></a>
+  <a href="https://github.com/pabdan2003/nodalab/actions/workflows/ci.yml"><img src="https://github.com/pabdan2003/nodalab/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/pabdan2003/nodalab" alt="MIT license"></a>
+  <a href="native/Cargo.toml"><img src="https://img.shields.io/badge/rust-1.85%2B-orange" alt="Rust 1.85+"></a>
+</p>
+
 # NODALAB
 
 NODALAB is an open-source **EDA (electronic design automation)** application for drawing schematics, simulating analog, digital, and mixed-signal circuits, laying out PCBs, and editing integrated circuit masks in GDSII.
@@ -68,6 +76,8 @@ Open [cyclic illumination](examples/light-cycle.csin) or the [self-heating PTC](
 - **Function generator** — sine, square and triangle waveforms with amplitude, frequency and offset controls.
 
 ### PCB layout
+
+Under **Board elements → Import silkscreen image…**, open a PNG, JPEG or BMP. Choose the side, width in mm and cell size. Adjust the threshold or invert the ink in the preview. Transparent pixels stay clear. Drag to place the image and use its properties to rotate or resize it. The `.kpcb` file stores the geometry. Check `F.SilkS.gbr` or `B.SilkS.gbr` after Gerber export. Bottom artwork is mirrored automatically. Check pad clearance and your manufacturer’s minimum line width.
 
 Transfer a `.csin` schematic to a `.kpcb` board. Select footprints, route tracks, differential pairs and vias, check clearances and unconnected nets, then export the BOM. The library includes 65 footprint definitions. Resistors, capacitors and inductors now have 0402, 0603, 1206, 1210 and 1812 options. Verify the land pattern and pin order against the exact part before fabrication.
 

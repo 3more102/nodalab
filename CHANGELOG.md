@@ -1,6 +1,11 @@
 # Registro de cambios
 
-## 0.1.8 · Sin publicar
+## 0.1.9 · Sin publicar
+
+- **PCB.** Importación de imágenes en serigrafía frontal y posterior con vista previa monocroma, escala física, guardado en el proyecto y exportación de fabricación.
+- **Documentación.** Insignias de versión, descargas, CI, licencia y Rust en ambos README.
+
+## 0.1.8
 
 - **Esquemático.** Sondas persistentes de voltaje y corriente por pin con lecturas calculadas durante la simulación.
 - **Sensores.** Control manual de luz, temperatura, fuerza y deformación. La escala de luz es configurable en lux y los perfiles se pueden reanudar.

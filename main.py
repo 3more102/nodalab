@@ -83,6 +83,7 @@ from nodalab.ui.simulation_controller import SimulationController
 from nodalab.ui.document_controller import DocumentController
 from nodalab.ui.main_window_ui import MainWindowUI
 from nodalab.ui.torii_bridge import ToriiBridge
+from nodalab.pcb_silk import SilkImage
 from nodalab.pcb import (
     PcbBoard, PcbFootprint, PcbPad, PcbText, PcbTrack, PcbVia,
     footprint_names_for_type,
@@ -793,7 +794,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         QMessageBox.about(
             self,
             self.tr("About NODALAB"),
-            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.8"),
+            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.9"),
         )
 
     def _undo_active_sheet(self):
@@ -1851,7 +1852,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         pcb = self._active_pcb_editor()
         if pcb is None:
             return
-        has_properties = isinstance(selected, (PcbFootprint, PcbPad, PcbTrack, PcbVia, PcbText))
+        has_properties = isinstance(selected, (PcbFootprint, PcbPad, PcbTrack, PcbVia, PcbText, SilkImage))
         self.prop_label.setVisible(has_properties)
         self.prop_table.setVisible(has_properties)
         if isinstance(selected, PcbFootprint):
@@ -1896,6 +1897,11 @@ class MainWindow(MainWindowUI, QMainWindow):
                 (self.tr('Drill'), format_length(selected.drill_mm)),
                 (self.tr('Diameter'), format_length(selected.diameter_mm)),
                 (self.tr('Layers'), ', '.join(selected.layers)),
+            ]
+        elif isinstance(selected, SilkImage):
+            rows = [
+                (self.tr('Object'), self.tr('Silkscreen image')),
+                (self.tr('Height'), format_length(selected.height_mm)),
             ]
         else:
             rows = [
@@ -2048,7 +2054,7 @@ class MainWindow(MainWindowUI, QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("NODALAB")
-    app.setApplicationVersion("0.1.8")
+    app.setApplicationVersion("0.1.9")
     # Use the app bundle icon in the macOS Dock.
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         app.setWindowIcon(QIcon(str(ASSETS / "nodalab.png")))

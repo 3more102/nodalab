@@ -1426,6 +1426,9 @@ compuerta.</translation>
 </context>
 <context>
     <name>MainWindow</name>
+    <message><source>Silkscreen image</source><translation>Imagen de serigrafía</translation></message>
+    <message><source>Height</source><translation>Altura</translation></message>
+
     <message><source>Switching PTC</source><translation>PTC de conmutación</translation></message>
     <message><source>Force-sensitive resistor</source><translation>Resistencia sensible a la fuerza</translation></message>
     <message><source>Current shunt</source><translation>Shunt de corriente</translation></message>
@@ -1439,8 +1442,8 @@ compuerta.</translation>
     <message><source>Linear PTC</source><translation>PTC lineal</translation></message>
     <message><source>Strain gauge</source><translation>Galga extensométrica</translation></message>
     <message><source>NODALAB — Circuit Simulator
-Version 0.1.8</source><translation>NODALAB — Simulador de circuitos
-Versión 0.1.8</translation></message>
+Version 0.1.9</source><translation>NODALAB — Simulador de circuitos
+Versión 0.1.9</translation></message>
     <message>
         <source>SPICE model</source>
         <translation>Modelo SPICE</translation>
@@ -4043,6 +4046,8 @@ Edita los colores y haz clic en «Recargar lista» para verla en el selector.</t
 </context>
 <context>
     <name>PcbEditorWidget</name>
+    <message><source>Import silkscreen image…</source><translation>Importar imagen de serigrafía…</translation></message>
+
     <message>
         <source>Place laser stack…</source>
         <translation>Colocar microvías apiladas…</translation>
@@ -5391,5 +5396,18 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Strain</source><translation>Deformación</translation></message>
     <message><source>Ambient</source><translation>Ambiente</translation></message>
     <message><source>Temperature</source><translation>Temperatura</translation></message>
+</context>
+<context>
+    <name>SilkDialog</name>
+    <message><source>White areas print as ink. Black areas stay clear.</source><translation>El blanco se imprime con tinta. El negro queda sin tinta.</translation></message>
+    <message><source>Import silkscreen image…</source><translation>Importar imagen de serigrafía…</translation></message>
+    <message><source>Layer</source><translation>Capa</translation></message>
+    <message><source>Width</source><translation>Ancho</translation></message>
+    <message><source>Cell size</source><translation>Tamaño de celda</translation></message>
+    <message><source>Threshold</source><translation>Umbral</translation></message>
+    <message><source>Invert ink</source><translation>Invertir tinta</translation></message>
+    <message><source>Increase cell size or reduce image width.</source><translation>Aumenta el tamaño de celda o reduce el ancho.</translation></message>
+    <message><source>No ink. Adjust threshold or invert ink.</source><translation>Sin tinta. Ajusta el umbral o invierte la tinta.</translation></message>
+    <message><source>Image is taller than the board.</source><translation>La imagen supera la altura de la placa.</translation></message>
 </context>
 </TS>

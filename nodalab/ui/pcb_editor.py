@@ -11,7 +11,7 @@ from PyQt6.QtCore import (
     QCoreApplication, QEvent, QIODevice, QLineF, QMarginsF, QPointF, QRectF, QSaveFile, QSizeF, Qt, QTimer, pyqtSignal,
 )
 from PyQt6.QtGui import (
-    QAction, QBrush, QColor, QPainter, QPainterPath,
+    QAction, QBrush, QColor, QImageReader, QPainter, QPainterPath,
     QPageLayout, QPageSize, QPainterPathStroker, QPen, QTransform,
 )
 from PyQt6.QtPrintSupport import QPrinter
@@ -35,6 +35,8 @@ from nodalab.pcb_autoroute import route_path
 from nodalab.pcb_fabrication import (COPPER_SIDES, cnc_archive, electrical_test_netlist, fabrication_geometry,
                                      manufacturing_archive, mechanical_dxf, odb_archive, paint_transfer, step_assembly)
 from nodalab.pcb_model import import_step
+from nodalab.pcb_silk import SILK_LAYERS, SilkImage
+from nodalab.ui.pcb_silk_dialog import SilkDialog
 from nodalab.pcb_zones import PcbZone
 from nodalab.pcb_stack import StackLayer, default_stack, via_span
 from nodalab.pcb_routing import BGA_FOOTPRINT, bga_escape, import_bga, shove_tracks
@@ -864,9 +866,11 @@ class PcbFootprintItem(QGraphicsObject):
 
 
 class PcbTextItem(QGraphicsObject):
-    def __init__(self, text: PcbText, editor):
+    def __init__(self, text: PcbText | SilkImage, editor):
         super().__init__()
         self.text_object = text
+        self._path = (text.path() if isinstance(text, SilkImage)
+                      else silk_text_path(text.text, text.size_mm))
         self.editor = editor
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
@@ -881,11 +885,11 @@ class PcbTextItem(QGraphicsObject):
         self.setVisible(editor.is_layer_visible(text.layer))
 
     def boundingRect(self):
-        return silk_text_path(self.text_object.text, self.text_object.size_mm).boundingRect()
+        return self._path.boundingRect()
 
     def paint(self, painter, option, widget=None):
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        painter.fillPath(silk_text_path(self.text_object.text, self.text_object.size_mm),
+        painter.fillPath(self._path,
                          QColor('#f2ce72') if selected
                          else _layer_color(self.text_object.layer, self.editor))
 
@@ -1148,6 +1152,9 @@ class PcbEditorWidget(QWidget):
         add_text = QPushButton(self.tr('Add silkscreen text'))
         add_text.clicked.connect(self.add_silkscreen_text)
         board_controls.addWidget(add_text)
+        add_image = QPushButton(self.tr('Import silkscreen image…'))
+        add_image.clicked.connect(self.import_silkscreen_image)
+        board_controls.addWidget(add_image)
         add_connector = QPushButton(self.tr('Add output connector…'))
         add_connector.clicked.connect(lambda: self.choose_output_connector())
         board_controls.addWidget(add_connector)
@@ -1925,7 +1932,7 @@ class PcbEditorWidget(QWidget):
     def apply_properties(self, obj, values):
         """Aplica una edición atómica y deshacible; también usada por las pruebas."""
         objects = (self.board.footprints + self.board.tracks + self.board.vias
-                   + self.board.texts + [pad for fp in self.board.footprints for pad in fp.pads])
+                   + self.board.texts + self.board.silk_images + [pad for fp in self.board.footprints for pad in fp.pads])
         if not any(current is obj for current in objects):
             raise ValueError('Object is no longer in this board; select it again')
         if isinstance(obj, PcbPad) and 'net' in values:
@@ -1957,7 +1964,13 @@ class PcbEditorWidget(QWidget):
                               for index, (pin, pad) in enumerate(zip(new_map, spec.pads), 1)])
             if obj.model_3d is not None and not any((*obj.model_3d.offset, *obj.model_3d.rotation)):
                 values['model_3d'] = aligned_step_model(obj.model_3d, name)
-        candidate = deepcopy(obj)
+        if isinstance(obj, SilkImage):
+            if not values.keys() <= set(self.property_names(obj)):
+                raise ValueError('Invalid silkscreen property')
+            # Validate placement and dimensions without copying immutable artwork.
+            candidate = replace(obj, **values)
+        else:
+            candidate = deepcopy(obj)
         for name, value in values.items():
             if not hasattr(candidate, name):
                 raise ValueError(f'Unknown property: {name}')
@@ -2028,6 +2041,8 @@ class PcbEditorWidget(QWidget):
             return ('width_mm', 'layer', 'points')
         if isinstance(obj, PcbVia):
             return ('x_mm', 'y_mm', 'diameter_mm', 'drill_mm')
+        if isinstance(obj, SilkImage):
+            return ('x_mm', 'y_mm', 'angle', 'width_mm', 'layer')
         return ('text', 'x_mm', 'y_mm', 'angle', 'size_mm', 'layer')
 
     def property_field(self, obj, name):
@@ -2041,6 +2056,7 @@ class PcbEditorWidget(QWidget):
                            ['circle', 'rect', 'oval', 'roundrect'] if name == 'shape'
                            else list(COPPER_SIDES) if name == 'side'
                            else self.board.copper_layers if isinstance(obj, PcbTrack)
+                           else SILK_LAYERS if isinstance(obj, SilkImage)
                            else list(self.layer_visibility))
             if field.findText(value) < 0:
                 field.addItem(value)
@@ -2261,11 +2277,44 @@ class PcbEditorWidget(QWidget):
             via for via in self.board.vias
             if id(via) not in vias
         ]
+        self.board.silk_images = [image for image in self.board.silk_images if id(image) not in texts]
         self.board.texts = [
             text for text in self.board.texts
             if id(text) not in texts
         ]
         self._draw_board(fit=False)
+        self.board_changed.emit(self.board)
+        return True
+
+    def import_silkscreen_image(self):
+        title = self.tr('Import silkscreen image…')
+        path, _ = QFileDialog.getOpenFileName(self, title, '', 'PNG, JPEG, BMP (*.png *.jpg *.jpeg *.bmp)')
+        if not path:
+            return False
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)
+        image = reader.read()
+        if image.isNull():
+            QMessageBox.warning(self, title, reader.errorString())
+            return False
+        outline = self.board.outline or (0., 0., self.board.width_mm, self.board.height_mm)
+        layer = 'B.SilkS' if self.active_layer.startswith('B.') else 'F.SilkS'
+        dialog = SilkDialog(image, outline, layer, self)
+        try:
+            if not dialog.exec():
+                return False
+            artwork = dialog.artwork()
+        finally:
+            dialog.deleteLater()
+        self._push_undo()
+        self.board.silk_images.append(artwork)
+        if not self.is_layer_visible(artwork.layer):
+            self.set_layer_visible(artwork.layer, True)
+        self._draw_board(fit=False)
+        for item in self.scene.items():
+            if getattr(item, 'text_object', None) is artwork:
+                item.setSelected(True)
+                break
         self.board_changed.emit(self.board)
         return True
 
@@ -3335,7 +3384,7 @@ class PcbEditorWidget(QWidget):
             self._footprint_items[footprint.reference] = item
             self.scene.addItem(item)
 
-        for text in self.board.texts:
+        for text in (*self.board.texts, *self.board.silk_images):
             self.scene.addItem(PcbTextItem(text, self))
 
         for via in self.board.vias:
@@ -3391,6 +3440,9 @@ class PcbEditorWidget(QWidget):
             rects.append(QRectF(via.x_mm - 20.0, via.y_mm - 20.0,
                                 40.0, 40.0))
 
+        for image in self.board.silk_images:
+            rects.append(image.transform().mapRect(QRectF(-image.width_mm/2, -image.height_mm/2,
+                                                         image.width_mm, image.height_mm)))
         for text in self.board.texts:
             rects.append(QRectF(text.x_mm - 20.0, text.y_mm - 20.0,
                                 40.0, 40.0))
@@ -3589,6 +3641,7 @@ class PcbEditorWidget(QWidget):
         self.board.tracks = previous.tracks
         self.board.vias = previous.vias
         self.board.texts = previous.texts
+        self.board.silk_images = previous.silk_images
         self.board.zones = previous.zones
         self.board.stackup = previous.stackup
         self.board.layers = previous.layers

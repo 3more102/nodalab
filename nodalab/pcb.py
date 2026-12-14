@@ -16,6 +16,7 @@ from typing import Dict, List, Tuple
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QFont, QGuiApplication, QPainterPath, QPainterPathStroker, QTransform
 
+from nodalab.pcb_silk import SilkImage
 from nodalab.pcb_model import PcbModel
 from nodalab.pcb_stack import StackLayer, default_stack, validate_stack, via_span, microvia_error, laser_stack, shared_laser_interface
 from nodalab.pcb_zones import PcbZone, fill_board_zones
@@ -377,6 +378,7 @@ class PcbBoard:
     zones: List[PcbZone] = field(default_factory=list)
 
     stackup: tuple[StackLayer, ...] = field(default_factory=default_stack)
+    silk_images: list[SilkImage] = field(default_factory=list)
 
     @property
     def copper_layers(self):
@@ -804,6 +806,7 @@ class PcbBoard:
                 }
                 for via in self.vias
             ],
+            "silk_images": [vars(image).copy() for image in self.silk_images],
             "texts": [
                 {
                     "text": text.text,
@@ -959,6 +962,13 @@ class PcbBoard:
                 copper_filled=bool(raw.get("copper_filled", False)),
                 laser_entry=str(raw.get("laser_entry", "")), in_pad=bool(raw.get("in_pad", False)),
             ))
+        for raw in data.get("silk_images", []):
+            try:
+                fields = dict(raw)
+                fields['rectangles'] = tuple(tuple(r) for r in fields['rectangles'])
+                board.silk_images.append(SilkImage(**fields))
+            except (TypeError, KeyError, ValueError) as exc:
+                raise ValueError('Invalid silkscreen image') from exc
         for raw in data.get("texts", []):
             if not isinstance(raw, dict):
                 continue

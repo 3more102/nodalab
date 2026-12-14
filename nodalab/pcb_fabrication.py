@@ -137,6 +137,13 @@ def _manufacturing_layers(board, bounds, copper):
         layer = footprint.side[0] + '.SilkS'
         for graphic in footprint.silkscreen:
             add_path(layer, transform.map(graphic.centerline()), graphic.width_mm)
+    for image in board.silk_images:
+        path = image.placed_path()
+        if not bounds.adjusted(-1e-6, -1e-6, 1e-6, 1e-6).contains(path.boundingRect()):
+            raise ValueError('Move all silkscreen images inside the PCB area before exporting.')
+        # Each disjoint rectangle is a filled region. Avoid quadratic polygon union.
+        for polygon in path.toSubpathPolygons():
+            layers[image.layer].append((0, [position(p.x(), p.y()) for p in polygon]))
     for text in board.texts:
         if text.layer in ('F.SilkS', 'B.SilkS') and text.text.strip():
             transform = QTransform().translate(text.x_mm, text.y_mm).rotate(text.angle)

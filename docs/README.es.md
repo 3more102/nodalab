@@ -1,5 +1,13 @@
 <img src="img/nodalab-banner-es.png" alt="NODALAB · Esquemáticos, simulación de circuitos y diseño PCB" width="100%">
 
+<p align="center">
+  <a href="https://github.com/pabdan2003/nodalab/releases/latest"><img src="https://img.shields.io/github/v/release/pabdan2003/nodalab" alt="Última versión publicada"></a>
+  <a href="https://github.com/pabdan2003/nodalab/releases"><img src="https://img.shields.io/github/downloads/pabdan2003/nodalab/total" alt="Descargas totales"></a>
+  <a href="https://github.com/pabdan2003/nodalab/actions/workflows/ci.yml"><img src="https://github.com/pabdan2003/nodalab/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado de CI"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/github/license/pabdan2003/nodalab" alt="Licencia MIT"></a>
+  <a href="../native/Cargo.toml"><img src="https://img.shields.io/badge/rust-1.85%2B-orange" alt="Rust 1.85+"></a>
+</p>
+
 # NODALAB
 
 NODALAB es una aplicación **EDA (automatización del diseño electrónico)** de código abierto para dibujar esquemáticos, simular circuitos analógicos, digitales y de señal mixta, diseñar placas PCB y editar máscaras de circuitos integrados en GDSII.
@@ -60,6 +68,8 @@ Abre [iluminación cíclica](../examples/light-cycle.csin) o el [PTC con autocal
 - **Generador de funciones** — senoidal, cuadrada y triangular con control de amplitud, frecuencia y offset.
 
 ### Diseño PCB
+
+En **Elementos de placa → Importar imagen de serigrafía…**, abre un PNG, JPEG o BMP. Elige la cara, el ancho en mm y el tamaño de celda. Ajusta el umbral o invierte la tinta hasta ver el diseño deseado. El fondo transparente queda sin tinta. Arrastra la imagen para colocarla y usa las propiedades para girarla o cambiar el tamaño. El archivo `.kpcb` conserva la geometría. Al exportar Gerber revisa `F.SilkS.gbr` o `B.SilkS.gbr`. La cara posterior se refleja automáticamente. Comprueba la separación de los pads y el trazo mínimo de tu fabricante.
 
 Transfiere un esquema `.csin` a una placa `.kpcb`. Asigna huellas, traza pistas, pares diferenciales y vías, comprueba separaciones y redes pendientes y exporta la lista de materiales. La biblioteca incluye 65 definiciones de huellas. Las resistencias, los condensadores y las bobinas incorporan opciones 0402, 0603, 1206, 1210 y 1812. Antes de fabricar, verifica las dimensiones y la numeración de los pads con la ficha del componente exacto.
 
