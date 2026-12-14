@@ -35,6 +35,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed."
 }
 
+& $Python scripts/package_qt_notices.py "dist\NODALAB\Licenses"
+if ($LASTEXITCODE -ne 0) {
+    throw "Qt license packaging failed."
+}
+
 if (-not $ISCC) {
     $ISCC = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 }

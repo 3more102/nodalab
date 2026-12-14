@@ -41,6 +41,7 @@ jobs:
           $version = ([regex]::Match((Get-Content "pyproject.toml" -Raw), '(?m)^\s*version\s*=\s*"([^"]+)"\s*$')).Groups[1].Value
           if (-not $version -or -not (Test-Path "dist\NODALAB\NODALAB.exe")) { throw "Windows build output is incomplete." }
           Compress-Archive -Path "dist\NODALAB" -DestinationPath "dist\NODALAB-$version-Windows-x64-portable.zip" -Force
+          Copy-Item "dist\NODALAB\Licenses\README.txt" "dist\NODALAB-$version-Windows-x64-source-and-licenses.txt"
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -49,5 +50,6 @@ jobs:
           path: |
             dist/NODALAB-*-Windows-x64-Setup.exe
             dist/NODALAB-*-Windows-x64-portable.zip
+            dist/NODALAB-*-Windows-x64-source-and-licenses.txt
           if-no-files-found: error
           retention-days: 14

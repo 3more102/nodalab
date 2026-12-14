@@ -30,6 +30,7 @@ python3 -m PyInstaller \
   main.py
 
 PLIST="dist/NODALAB.app/Contents/Info.plist"
+python3 scripts/package_qt_notices.py "dist/NODALAB.app/Contents/Resources/Licenses"
 
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" \
   "$PLIST"
@@ -136,6 +137,7 @@ trap cleanup EXIT HUP INT TERM
 
 MOUNT_DIR=$(hdiutil attach -readwrite -noverify -noautoopen "$DMG_RW" | sed -n 's/.*\t\(\/Volumes\/.*\)$/\1/p')
 ditto "dist/NODALAB.app" "$MOUNT_DIR/NODALAB.app"
+cp "dist/NODALAB.app/Contents/Resources/Licenses/README.txt" "$MOUNT_DIR/Source and Licenses.txt"
 ln -s /Applications "$MOUNT_DIR/Applications"
 cp assets/nodalab.icns "$MOUNT_DIR/.VolumeIcon.icns"
 SetFile -a V "$MOUNT_DIR/.VolumeIcon.icns"
