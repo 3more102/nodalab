@@ -794,7 +794,7 @@ class MainWindow(MainWindowUI, QMainWindow):
         QMessageBox.about(
             self,
             self.tr("About NODALAB"),
-            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.9"),
+            self.tr("NODALAB — Circuit Simulator\nVersion 0.1.10"),
         )
 
     def _undo_active_sheet(self):
@@ -2054,7 +2054,7 @@ class MainWindow(MainWindowUI, QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("NODALAB")
-    app.setApplicationVersion("0.1.9")
+    app.setApplicationVersion("0.1.10")
     # Use the app bundle icon in the macOS Dock.
     if sys.platform != "darwin" or not getattr(sys, "frozen", False):
         app.setWindowIcon(QIcon(str(ASSETS / "nodalab.png")))

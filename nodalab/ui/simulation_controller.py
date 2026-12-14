@@ -801,7 +801,7 @@ class SimulationController:
 
         if not tr.get('success'):
             self.results_text.setPlainText(self.tr(
-                "✗ Live transient failed:\n  {error}").format(
+                "Live transient failed:\n  {error}").format(
                     error=tr.get('error', self.tr('unknown'))))
             self._stop_simulation()
             return
@@ -1182,7 +1182,7 @@ class SimulationController:
                             item.led_on = self._light_is_on(item, v_a, v_k)
                     item.update()
             else:
-                out.append(f"  ✗ {dc['error']}")
+                out.append(f"  [!] {dc['error']}")
             out.append("")
 
         # ── AC ────────────────────────────────────────────────────────────
@@ -1237,7 +1237,7 @@ class SimulationController:
                     self._last_transient_result = tr
                     self.btn_power_triangle.setVisible(False)
                 else:
-                    out.append(f"  ✗ {tr['error']}")
+                    out.append(f"  [!] {tr['error']}")
                 out.append("")
             else:
                 # Circuito lineal: análisis fasorial estándar (rápido y exacto)
@@ -1255,7 +1255,7 @@ class SimulationController:
                     self._last_ac_result = ac
                     self.btn_power_triangle.setVisible(True)
                 else:
-                    out.append(f"  ✗ {ac['error']}")
+                    out.append(f"  [!] {ac['error']}")
                 out.append("")
 
         # ── Mixto ─────────────────────────────────────────────────────────
@@ -1350,7 +1350,7 @@ class SimulationController:
                         if hist and not net.startswith("__impl"):
                             out.append(f"  {net} = {hist[-1][1]}")
                 else:
-                    out.append(f"  ✗ {mr.error}")
+                    out.append(f"  [!] {mr.error}")
                 out.append("")
 
         if build_errors:
@@ -1676,7 +1676,7 @@ class SimulationController:
 
         else:
             if not silent:
-                out.append(self.tr("✗ Simulation error:\n{error}").format(error=result['error']))
+                out.append(self.tr("Simulation error:\n{error}").format(error=result['error']))
                 out.append(self.tr("\nCheck that the circuit has:"))
                 out.append(self.tr("  • At least one voltage source"))
                 out.append("  • Ground node (node '0')")
@@ -1838,7 +1838,7 @@ class SimulationController:
             out.append("")
 
         if not result['success']:
-            out.append(self.tr("✗ Error: {error}").format(error=result['error']))
+            out.append(self.tr("Error: {error}").format(error=result['error']))
             self.results_text.setPlainText('\n'.join(out))
             self.btn_power_triangle.setVisible(False)
             return

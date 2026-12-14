@@ -1442,8 +1442,8 @@ compuerta.</translation>
     <message><source>Linear PTC</source><translation>PTC lineal</translation></message>
     <message><source>Strain gauge</source><translation>Galga extensométrica</translation></message>
     <message><source>NODALAB — Circuit Simulator
-Version 0.1.9</source><translation>NODALAB — Simulador de circuitos
-Versión 0.1.9</translation></message>
+Version 0.1.10</source><translation>NODALAB — Simulador de circuitos
+Versión 0.1.10</translation></message>
     <message>
         <source>SPICE model</source>
         <translation>Modelo SPICE</translation>
@@ -2249,9 +2249,9 @@ Añade componentes al canvas y conéctalos a tierra.</translation>
     </message>
     <message>
         <location filename="../../main.py" line="1349"/>
-        <source>✗ Live transient failed:
+        <source>Live transient failed:
   {error}</source>
-        <translation>✗ Live transient falló:
+        <translation>Live transient falló:
   {error}</translation>
     </message>
     <message>
@@ -2350,9 +2350,9 @@ Añade componentes al canvas y conéctalos a tierra.</translation>
     </message>
     <message>
         <location filename="../../main.py" line="2143"/>
-        <source>✗ Simulation error:
+        <source>Simulation error:
 {error}</source>
-        <translation>✗ Error de simulación:
+        <translation>Error de simulación:
 {error}</translation>
     </message>
     <message>
@@ -2413,8 +2413,8 @@ Agrega una fuente VAC o FGEN para el análisis AC.</translation>
     </message>
     <message>
         <location filename="../../main.py" line="2483"/>
-        <source>✗ Error: {error}</source>
-        <translation>✗ Error: {error}</translation>
+        <source>Error: {error}</source>
+        <translation>Error: {error}</translation>
     </message>
     <message>
         <location filename="../../main.py" line="2499"/>
@@ -5036,6 +5036,9 @@ Paso de cuadrícula: {step}</translation></message>
 </context>
 <context>
     <name>EdaJobDialog</name>
+    <message><source>Violations: {n}</source><translation>Infracciones: {n}</translation></message>
+    <message><source>More findings in the output folder.</source><translation>Hay más resultados en la carpeta de salida.</translation></message>
+
     <message>
         <source>SystemVerilog testbench</source>
         <translation>Banco de pruebas SystemVerilog</translation>
@@ -5409,5 +5412,12 @@ Paso de cuadrícula: {step}</translation></message>
     <message><source>Increase cell size or reduce image width.</source><translation>Aumenta el tamaño de celda o reduce el ancho.</translation></message>
     <message><source>No ink. Adjust threshold or invert ink.</source><translation>Sin tinta. Ajusta el umbral o invierte la tinta.</translation></message>
     <message><source>Image is taller than the board.</source><translation>La imagen supera la altura de la placa.</translation></message>
+</context>
+<context>
+    <name>DiagnosticLog</name>
+    <message><source>Global density</source><translation>Densidad global</translation></message>
+    <message><source>Errors</source><translation>Errores</translation></message>
+    <message><source>Warnings</source><translation>Advertencias</translation></message>
+    <message><source>Jump to the next highlighted message</source><translation>Ir al siguiente mensaje resaltado</translation></message>
 </context>
 </TS>

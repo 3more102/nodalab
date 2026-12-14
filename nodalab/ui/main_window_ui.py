@@ -471,7 +471,7 @@ class MainWindowUI(WorkspaceNavigation):
             (self.tr("Semiconductors"), [
                 ('D',       'Diode',                 '━|▷|━'),
                 *((part_id, part_id, '━|▷|━') for part_id in DIODE_MODELS),
-                ('LED',     'LED',                   '━|▷|★'),
+                ('LED',     'LED',                   '━|▷| LED'),
                 ('BRIDGE',  'Bridge rectifier',      '◇'),
                 *((part_id, part_id, '━[▭]━') for part_id in FIXED_REGULATORS),
                 ('BJT_NPN', 'BJT NPN',               '━(NPN)'),

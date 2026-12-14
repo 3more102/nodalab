@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 from nodalab.engine.native_eda_jobs import RtlSession, job_passed, load_eda_project, run_eda_job
 from nodalab.engine.native_exchange import inspect_exchange
 from nodalab.ui.dialogs.eda_exchange_dialog import ExchangeDialog
+from nodalab.ui.eda_diagnostics import DiagnosticLog, drc_details
 
 
 class EdaWorker(QThread):
@@ -40,8 +41,7 @@ class EdaJobDialog(QDialog):
         layout = QVBoxLayout(self)
         self.status = QLabel(self.tr('Running external tools…'))
         layout.addWidget(self.status)
-        self.log = QPlainTextEdit(readOnly=True)
-        layout.addWidget(self.log)
+        self.log = DiagnosticLog(layout)
         self.traces = QComboBox()
         self.traces.hide()
         layout.addWidget(self.traces)
@@ -70,13 +70,14 @@ class EdaJobDialog(QDialog):
     def _finished(self, result, error):
         if error:
             self.status.setText(self.tr('The job failed.'))
-            self.log.setPlainText(error)
+            self.log.display(error, {0: "error"})
             return
         self.folder.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(result['folder'])))
         self.folder.setEnabled(True)
         self.status.setText(self.tr('Checks passed.') if job_passed(result)
                             else self.tr('Check the findings and tool logs.'))
+        levels = {}
         if 'compile' in result:
             sections = [(self.tr('Compilation'), result['compile'])]
             for run in result['runs']:
@@ -98,7 +99,7 @@ class EdaJobDialog(QDialog):
             if result.get('trials'):
                 rows = []
                 for t in result['trials']:
-                    mark = '✓' if result['selected'] == t['profile'] else ' '
+                    mark = '[*]' if result['selected'] == t['profile'] else ' '
                     metrics = (f"{t['area_um2']:.2f} µm²   {1e6*t['watts']:.2f} µW   "
                                f"setup {t['setup_ns']:.3f} ns   hold {t['hold_ns']:.3f} ns"
                                if t['valid'] else '×')
@@ -108,6 +109,7 @@ class EdaJobDialog(QDialog):
             lines = [self.tr('Worst IR drop: {mv:.4g} mV').format(mv=result['worst_drop_v'] * 1000),
                      self.tr('Current-density violations: {count}').format(count=result['current_density_violations'])]
             lines.extend(f'{node}: {drop * 1000:.4g} mV' for node, drop in result['node_drop_v'].items())
+            levels[1] = 'error' if result['current_density_violations'] else 'ok'
             log = '\n'.join(lines)
         else:
             lines = [f"{result['pdk']} · {result['revision']}"]
@@ -116,10 +118,19 @@ class EdaJobDialog(QDialog):
             parts = []
             for check in result['drc'] or []:
                 count = check['violations']
-                lines.append(f"DRC · {check['deck']} · {count if count is not None else check['error']}")
+                details = drc_details(check.get('markers')) if count else []
+                levels[len(lines)] = 'group' if details else 'ok' if count == 0 else 'error'
+                summary = self.tr('Violations: {n}').format(n=count) if count is not None else check['error']
+                lines.append(f"DRC · {check['deck']} · {summary}")
+                for detail in details:
+                    levels[len(lines)] = 'error'
+                    lines.append('    ' + detail)
+                if details and len(details) < count:
+                    lines.append(self.tr('More findings in the output folder.'))
                 parts.append((check['deck'], check['report']))
             if check := result['lvs']:
                 states = {'match': self.tr('Match'), 'mismatch': self.tr('Mismatch'), 'error': self.tr('Tool error')}
+                levels[len(lines)] = 'ok' if check['status'] == 'match' else 'error'
                 lines.append(f"LVS · {states[check['status']]}")
                 parts.append(('LVS', check['report']))
             if check := result['pex']:
@@ -130,16 +141,19 @@ class EdaJobDialog(QDialog):
                     self.sim.clicked.connect(lambda _, path=check['netlist']: preview(self,path))
                     self.sim.show()
                 lines.append(check["kpex"])
+                levels[len(lines)] = 'ok' if check['netlist'] else 'error'
                 lines.append(f"PEX · {state} · R: {check['resistor_cards']} · C: {check['capacitor_cards']}")
                 parts.append(('PEX', check['report']))
             log = '\n'.join(lines) + '\n\n' + self._reports(parts)
-        self.log.setPlainText(log)
+        self.log.display(log, levels)
 
     def _reports(self, sections):
         lines = []
         for name, report in sections:
             status = (self.tr('Timed out') if report['timed_out'] else
                       self.tr('Exit status {code}').format(code=report['status']))
+            if report['timed_out'] or report['status'] != 0:
+                status = 'ERROR · ' + status
             lines.extend((f'{name} · {status}', report['stdout'], report['stderr']))
         return '\n'.join(lines)
 

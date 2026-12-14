@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QD
 from nodalab.engine.native_eda_jobs import active_project, mask_job
 from nodalab.engine.native_exchange import write_layout
 from nodalab.engine.mask_analysis import live_drc
+from .eda_diagnostics import colors
 
 
 class Signals(QObject):
@@ -93,6 +94,7 @@ class MaskTools:
             self.canvas.scene().removeItem(item)
         self.markers.clear()
         self.findings.clear()
+        self.findings.setStyleSheet("")
         self.findings.setVisible(self.live.isChecked())
         if self.live.isChecked():
             if self.paths:
@@ -121,6 +123,8 @@ class MaskTools:
             return
         self.findings.clear()
         self.findings.setToolTip(error)
+        fg, bg = colors(self.findings, 'error' if error or result[0] else 'ok')
+        self.findings.setStyleSheet(f'QComboBox {{color: {fg}; background: {bg}; font-weight: bold;}}')
         if error:
             self.findings.addItem(self.tr('DRC failed · see tooltip'))
             return

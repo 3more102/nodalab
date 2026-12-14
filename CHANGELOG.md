@@ -1,6 +1,10 @@
 # Registro de cambios
 
-## 0.1.9 · Sin publicar
+## 0.1.10 · Sin publicar
+
+- **Microelectrónica.** Resultados de verificación resaltados por gravedad, navegación por errores y advertencias, detalles de reglas DRC y comparación de densidad con los límites del proceso.
+
+## 0.1.9
 
 - **PCB.** Importación de imágenes en serigrafía frontal y posterior con vista previa monocroma, escala física, guardado en el proyecto y exportación de fabricación.
 - **Documentación.** Insignias de versión, descargas, CI, licencia y Rust en ambos README.
