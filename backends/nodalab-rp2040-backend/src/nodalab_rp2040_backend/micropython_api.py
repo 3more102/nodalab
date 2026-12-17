@@ -8,6 +8,20 @@ from .runtime import RuntimeProtocolError
 
 
 _MISSING = object()
+# RP2 uses the 30-bit MicroPython small-integer tick ring.
+_TICKS_PERIOD = 1 << 30
+_HALF_TICKS_PERIOD = _TICKS_PERIOD // 2
+
+
+def _ticks_diff(end, start):
+    return (int(end) - int(start) + _HALF_TICKS_PERIOD) % _TICKS_PERIOD - _HALF_TICKS_PERIOD
+
+
+def _ticks_add(ticks, delta):
+    delta = int(delta)
+    if not -_HALF_TICKS_PERIOD < delta < _HALF_TICKS_PERIOD:
+        raise OverflowError("ticks interval overflow")
+    return (int(ticks) + delta) % _TICKS_PERIOD
 
 
 class ExecutionStopped(RuntimeError):
@@ -101,11 +115,11 @@ class MicroPythonApi:
         time_module.sleep = api.sleep
         time_module.sleep_ms = api.sleep_ms
         time_module.sleep_us = api.sleep_us
-        time_module.ticks_ms = lambda: api.time_us // 1_000
-        time_module.ticks_us = lambda: api.time_us
+        time_module.ticks_ms = lambda: (api.time_us // 1_000) % _TICKS_PERIOD
+        time_module.ticks_us = lambda: api.time_us % _TICKS_PERIOD
         time_module.ticks_cpu = time_module.ticks_us
-        time_module.ticks_diff = lambda end, start: int(end) - int(start)
-        time_module.ticks_add = lambda ticks, delta: int(ticks) + int(delta)
+        time_module.ticks_diff = _ticks_diff
+        time_module.ticks_add = _ticks_add
         time_module.time = lambda: api.time_us / 1_000_000
         return {"machine": machine, "time": time_module, "utime": time_module}
 
