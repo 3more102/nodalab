@@ -390,12 +390,6 @@ class MNASolver:
         try:
             omega = 2 * np.pi * frequency
             node_map, branch_map, size = self._build_maps(components)
-            n_nodes = len(node_map)
-
-            ac_branch     = [c for c in components
-                             if c.needs_branch() and not isinstance(c, Inductor)]
-            ac_branch_idx = {c.name: n_nodes + i for i, c in enumerate(ac_branch)}
-
             netlist = prepare_netlist(components, node_map, branch_map, size, AC)
             bias = self._small_signal_bias(components, node_map)
             G, I_vec = self._ac_assembly(netlist, omega, bias)
@@ -410,7 +404,7 @@ class MNASolver:
             voltages['0'] = 0.0 + 0.0j
 
             branch_currents: Dict[str, complex] = {
-                name: complex(x[idx]) for name, idx in ac_branch_idx.items()
+                name: complex(x[idx]) for name, idx in netlist.branches.items()
                 if idx < len(x)
             }
 
@@ -439,6 +433,8 @@ class MNASolver:
 
                 if c.name in branch_currents:
                     Icomp = branch_currents[c.name]
+                elif isinstance(c, CurrentSource):
+                    Icomp = complex(c.ac_current)
                 elif isinstance(c, Resistor_cls):
                     Icomp = Vcomp / c.R if c.R != 0 else 0.0
                 elif isinstance(c, Capacitor):
@@ -455,25 +451,17 @@ class MNASolver:
                 powers[c.name] = _power_entry(S)
 
             # ── Potencia total ────────────────────────────────────────────
-            P_total = Q_total = 0.0
-            for c in components:
-                if isinstance(c, VoltageSourceAC) and c.name in branch_currents:
-                    V_src  = V_node(c.n_pos) - V_node(c.n_neg)
-                    I_src  = branch_currents[c.name]
-                    S_src  = V_src * I_src.conjugate()
-                    P_total += S_src.real
-                    Q_total += S_src.imag
+            # Terminal currents are positive into the element. Power delivered
+            # by independent sources is therefore the negative of their sum,
+            # even when they deliver only reactive power or exchange energy.
+            supplied = [powers[c.name] for c in components
+                        if isinstance(c, (VoltageSource, VoltageSourceAC, CurrentSource))
+                        and c.name in powers]
+            entries, sign = (supplied, -1) if supplied else (powers.values(), 1)
+            S_total = sign * sum(complex(p['P'], p['Q']) for p in entries)
+            S_total = complex(S_total)
+            P_total, Q_total = S_total.real, S_total.imag
 
-            if abs(P_total) < 1e-12 and abs(Q_total) < 1e-12:
-                for name, pw in powers.items():
-                    P_total += pw['P']
-                    Q_total += pw['Q']
-
-            if P_total < 0:
-                P_total = -P_total
-                Q_total = -Q_total
-
-            S_total = complex(P_total, Q_total)
             Sm      = abs(S_total)
             fp      = P_total / Sm if Sm > 1e-12 else 0.0
             fp_type = ('inductive'  if Q_total > 0
