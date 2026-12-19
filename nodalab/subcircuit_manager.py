@@ -30,6 +30,7 @@ simulación no necesita re-derivar la geometría.
 
 from __future__ import annotations
 
+from itertools import count
 import json
 import os
 import re
@@ -120,17 +121,42 @@ class SubcircuitManager:
         name = str(definition.get('name', '')).strip()
         if not name:
             return None
+        # El nombre visible es la identidad; distintos nombres pueden
+        # producir el mismo nombre de archivo (p. ej. Amp+ y Amp!).
+        saved = {**definition, 'name': name}
+        payload = json.dumps(saved, indent=2, ensure_ascii=False)
         try:
-            folder = self.user_subcircuits_dir()
-            path = os.path.join(folder, self._safe_filename(name))
-            if os.path.exists(path) and not overwrite:
-                return None
-            with open(path, 'w', encoding='utf-8') as f:
-                json.dump(definition, f, indent=2, ensure_ascii=False)
+            folder = Path(self.user_subcircuits_dir())
+            filename = self._safe_filename(name)
+            stem = filename[:-len(self.EXT)]
+            variant = re.compile(rf'{re.escape(stem)}(?:-[1-9][0-9]*)?{re.escape(self.EXT)}',
+                                 re.IGNORECASE)
+            for destination in sorted(folder.iterdir()):
+                if not variant.fullmatch(destination.name) or not destination.is_file():
+                    continue
+                try:
+                    existing = json.loads(destination.read_text(encoding='utf-8'))
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    continue
+                if isinstance(existing, dict) and str(existing.get('name', '')).strip() == name:
+                    if not overwrite:
+                        return None
+                    destination.write_text(payload, encoding='utf-8')
+                    break
+            else:
+                for index in count():
+                    destination = folder / (filename if index == 0 else f'{stem}-{index}{self.EXT}')
+                    try:
+                        with destination.open('x', encoding='utf-8') as f:
+                            f.write(payload)
+                    except (FileExistsError, IsADirectoryError):
+                        continue
+                    break
         except OSError:
             return None
         # Actualizar caché
-        self._cache[name] = definition
+        path = str(destination)
+        self._cache[name] = saved
         self._paths[name] = path
         return path
 
