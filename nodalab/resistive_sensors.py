@@ -152,6 +152,23 @@ class SensorDrive:
         start = time - dt
         split = max(start, min(time, p['delay']))
         rise = watts * p['theta'] if p['heating'] else 0
+        if p['mode'] == 'ramp' and not p.get('manual'):
+            # The limiting first-order solution is exact for a linear input
+            # on each segment. Split at both ramp corners, even if one
+            # accepted integration step spans the entire ramp.
+            end_ramp = max(start, min(time, p['delay'] + p['duration']))
+            for a, b in ((start, split), (split, end_ramp), (end_ramp, time)):
+                if b <= a:
+                    continue
+                initial, final = self.stimulus(a), self.stimulus(b)
+                z = (b - a) / p['tau']
+                if z == 0.0:
+                    continue  # response below representable step/tau ratio
+                gain = -expm1(-z)
+                # 1 - (1 - exp(-z)) / z, without subtracting near equals.
+                shape = z * (.5 + z * (-1/6 + z * (1/24 - z/120))) if z < .001 else 1 - gain / z
+                previous += (initial + rise - previous) * gain + (final - initial) * shape
+            return previous
         for a, b in ((start, split), (split, time)):
             if b > a:
                 target = self.stimulus((a + b) / 2) + rise
