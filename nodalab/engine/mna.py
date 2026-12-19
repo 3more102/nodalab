@@ -223,7 +223,9 @@ class MNASolver:
     def _solve_ac_matrix(self, topology, omega, matrix, rhs, *, limit_cache=False):
         if rhs.size == 0:
             return np.empty_like(rhs)
-        key = (topology, round(omega, 10))
+        # A factor belongs to the exact angular frequency used to stamp the
+        # matrix. Rounding can alias distinct low-frequency AC solves.
+        key = (topology, omega)
         if key not in self._lu_cache:
             if limit_cache and len(self._lu_cache) >= 64:
                 self._lu_cache.pop(next(iter(self._lu_cache)))
